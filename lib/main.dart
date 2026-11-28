@@ -1,11 +1,19 @@
 
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
-import 'screens/home_shell.dart';
+import 'data/auth_controller.dart';
+import 'data/repositories.dart';
+import 'screens/auth/auth_gate.dart';
 import 'theme/app_theme.dart';
 
 void main() {
-  runApp(const ESagipApp());
+  runApp(
+    ChangeNotifierProvider(
+      create: (_) => AuthController(authRepository)..initialize(),
+      child: const ESagipApp(),
+    ),
+  );
 }
 
 class ESagipApp extends StatelessWidget {
@@ -17,7 +25,7 @@ class ESagipApp extends StatelessWidget {
       title: 'E-Sagip',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
-      home: const HomeShell(),
+      home: const AuthGate(),
     );
   }
 }

@@ -5,7 +5,7 @@ import 'home_screen.dart';
 import 'operations_screen.dart';
 import 'tasks_screen.dart';
 import 'community_screen.dart';
-import 'profile_screen.dart';
+import 'profile/profile_screen.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
