@@ -54,13 +54,13 @@ class ApiClient {
     );
   }
 
-  Future<Map<String, dynamic>> _send(
-    String method,
+  Future<Map<String, dynamic>> postMultipart(
     String endpoint, {
-    Map<String, dynamic>? body,
-    required bool requiresAuth,
+    required Map<String, String> fields,
+    required List<http.MultipartFile> files,
+    bool requiresAuth = true,
   }) async {
-    final baseUrl = apiBaseUrl;
+    final baseUrl = normalizedApiBaseUrl;
 
     if (baseUrl.isEmpty) {
       throw ApiException(
@@ -68,9 +68,72 @@ class ApiClient {
       );
     }
 
-    final uri = Uri.parse(
-      '${baseUrl.replaceFirst(RegExp(r'/$'), '')}/$endpoint',
-    );
+    final cleanEndpoint = endpoint.replaceFirst(RegExp(r'^/+'), '');
+    final uri = Uri.parse('$baseUrl/$cleanEndpoint');
+
+    final request = http.MultipartRequest('POST', uri)
+      ..headers['Accept'] = 'application/json'
+      ..fields.addAll(fields)
+      ..files.addAll(files);
+
+    if (requiresAuth) {
+      final token = await _tokenStorage.readToken();
+      if (token != null && token.isNotEmpty) {
+        request.headers['Authorization'] = 'Bearer $token';
+      }
+    }
+
+    try {
+      final streamed = await _client
+          .send(request)
+          .timeout(const Duration(seconds: 70));
+      final response = await http.Response.fromStream(streamed);
+
+      final decoded = response.body.isEmpty
+          ? <String, dynamic>{}
+          : jsonDecode(response.body) as Map<String, dynamic>;
+
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        if (response.statusCode == 401) {
+          await _tokenStorage.deleteToken();
+        }
+
+        throw ApiException.fromJson(
+          decoded,
+          statusCode: response.statusCode,
+        );
+      }
+
+      return decoded;
+    } on ApiException {
+      rethrow;
+    } on FormatException {
+      throw ApiException(
+        message: 'The server returned an invalid response.',
+      );
+    } catch (_) {
+      throw ApiException(
+        message: 'Unable to connect to the server. Please try again.',
+      );
+    }
+  }
+
+  Future<Map<String, dynamic>> _send(
+    String method,
+    String endpoint, {
+    Map<String, dynamic>? body,
+    required bool requiresAuth,
+  }) async {
+    final baseUrl = normalizedApiBaseUrl;
+
+    if (baseUrl.isEmpty) {
+      throw ApiException(
+        message: 'API base URL is not configured.',
+      );
+    }
+
+    final cleanEndpoint = endpoint.replaceFirst(RegExp(r'^/+'), '');
+    final uri = Uri.parse('$baseUrl/$cleanEndpoint');
 
     final headers = <String, String>{
       'Accept': 'application/json',

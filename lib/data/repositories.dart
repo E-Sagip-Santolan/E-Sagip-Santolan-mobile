@@ -1,14 +1,19 @@
-
 import 'api_auth_repository.dart';
 import 'api_health_repository.dart';
+import 'api_operations_repository.dart';
 import 'auth_repository.dart';
 import 'health_repository.dart';
 import 'mock_auth_repository.dart';
 import 'mock_health_repository.dart';
+import 'mock_operations_repository.dart';
+import 'operations_controller.dart';
+import 'operations_repository.dart';
 import 'skills_repository.dart';
 
-const bool useMock = false;
-const bool useMockAuth = false;
+/// Toggle mock mode via `--dart-define=USE_MOCK=true` for offline/local UI testing.
+const bool useMock = bool.fromEnvironment('USE_MOCK', defaultValue: false);
+const bool useMockAuth = useMock;
+const bool useMockOperations = useMock;
 
 final HealthRepository healthRepository = useMock
     ? MockHealthRepository()
@@ -17,5 +22,12 @@ final HealthRepository healthRepository = useMock
 final AuthRepository authRepository = useMockAuth
     ? MockAuthRepository()
     : ApiAuthRepository();
+
+final OperationsRepository operationsRepository = useMockOperations
+    ? MockOperationsRepository()
+    : ApiOperationsRepository();
+
+final OperationsController operationsController =
+    OperationsController(operationsRepository);
 
 final SkillsRepository skillsRepository = SkillsRepository();

@@ -1,0 +1,759 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../../data/operations_controller.dart';
+import '../../theme/app_colors.dart';
+import 'safety_reminder_dialog.dart';
+
+class OperationDetailScreen extends StatefulWidget {
+  final int operationId;
+
+  const OperationDetailScreen({
+    super.key,
+    required this.operationId,
+  });
+
+  @override
+  State<OperationDetailScreen> createState() => _OperationDetailScreenState();
+}
+
+class _OperationDetailScreenState extends State<OperationDetailScreen> {
+  static const _primaryBlue = Color(0xFF2563EB);
+  static const _buttonBlue = Color(0xFF3B82F6);
+  static const _darkHeading = Color(0xFF0F172A);
+
+  bool _isSubmitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<OperationsController>().loadDetail(widget.operationId);
+    });
+  }
+
+  Future<void> _joinOperation(
+    OperationsController controller,
+    Map<String, dynamic> operation,
+  ) async {
+    final acknowledged = await showDialog<bool>(
+      context: context,
+      builder: (_) => SafetyReminderDialog(
+        reminder: operation['safety_reminder']?.toString() ??
+            'Please follow all safety instructions during this operation.',
+        version: operation['safety_reminder_version']?.toString(),
+        operationTitle: operation['title']?.toString(),
+        location: operation['location']?.toString(),
+      ),
+    );
+
+    if (acknowledged != true || !mounted) return;
+
+    setState(() => _isSubmitting = true);
+
+    final success = await controller.signup(
+      widget.operationId,
+      safetyAcknowledged: true,
+      reminderVersion: operation['safety_reminder_version']?.toString(),
+    );
+
+    if (!mounted) return;
+
+    final errorMessage = controller.error;
+    final statusCode = controller.lastStatusCode;
+
+    // Refresh details automatically if the operation became full, updated reminder, or changed state
+    if (!success && (statusCode == 409 || statusCode == 422)) {
+      await controller.loadDetail(widget.operationId);
+      if (!mounted) return;
+    }
+
+    setState(() => _isSubmitting = false);
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          success
+              ? 'You have joined this operation!'
+              : errorMessage ?? 'Unable to join operation.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _cancelOperation(
+    OperationsController controller,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => Dialog(
+        backgroundColor: AppColors.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        child: Padding(
+          padding: const EdgeInsets.all(22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEE2E2),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: const Icon(
+                  Icons.event_busy_outlined,
+                  color: Color(0xFFDC2626),
+                  size: 26,
+                ),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'Cancel Signup',
+                style: TextStyle(
+                  color: _darkHeading,
+                  fontSize: 19,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Are you sure you want to cancel your signup for this operation? Your slot will be freed for another volunteer.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: AppColors.secondaryText,
+                  fontSize: 12.5,
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                height: 44,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFFDC2626),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text(
+                    'Cancel Signup',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                height: 42,
+                child: TextButton(
+                  style: TextButton.styleFrom(
+                    backgroundColor: const Color(0xFFF1F5F9),
+                    foregroundColor: const Color(0xFF475569),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text(
+                    'Keep Signup',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isSubmitting = true);
+
+    final success = await controller.cancel(widget.operationId);
+
+    if (!mounted) return;
+
+    setState(() => _isSubmitting = false);
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          success
+              ? 'Your signup has been cancelled.'
+              : controller.error ?? 'Unable to cancel signup.',
+        ),
+      ),
+    );
+  }
+
+  String _formatDateTime(String? value) {
+    final date = DateTime.tryParse(value ?? '');
+    if (date == null) return 'Not specified';
+
+    final localDate = date.toLocal();
+
+    return '${MaterialLocalizations.of(context).formatMediumDate(localDate)} '
+        'at ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(localDate))}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+        title: const Text(
+          'Operation Details',
+          style: TextStyle(
+            color: _darkHeading,
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, color: AppColors.border),
+        ),
+      ),
+      body: Consumer<OperationsController>(
+        builder: (context, controller, child) {
+          final operation = controller.selectedOperation;
+
+          if (controller.isLoading && operation == null) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          if (controller.error != null && operation == null) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(controller.error!, textAlign: TextAlign.center),
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      onPressed: () =>
+                          controller.loadDetail(widget.operationId),
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          if (operation == null || operation['id'] != widget.operationId) {
+            return const Center(child: Text('Operation not found.'));
+          }
+
+          final skills = operation['skills'] as List<dynamic>? ?? [];
+          final isSignedUp = operation['is_signed_up'] == true;
+          final isFull = operation['is_full'] == true;
+          final status = operation['display_status']?.toString() ?? 'scheduled';
+          final totalSlots =
+              (operation['volunteer_slots'] as num?)?.toInt() ?? 0;
+          final signedUpCount =
+              (operation['signed_up_count'] as num?)?.toInt() ?? 0;
+          final remainingSlots =
+              (operation['remaining_slots'] as num?)?.toInt() ?? 0;
+          final progress = totalSlots > 0
+              ? (signedUpCount / totalSlots).clamp(0.0, 1.0)
+              : 0.0;
+          final safetyReminder =
+              operation['safety_reminder']?.toString().trim() ?? '';
+
+          final isUnavailable =
+              status == 'cancelled' || status == 'completed';
+
+          final (badgeLabel, badgeBg, badgeFg) = switch (status) {
+            'cancelled' => (
+                'Cancelled',
+                const Color(0xFFFEE2E2),
+                const Color(0xFFDC2626),
+              ),
+            'completed' => (
+                'Completed',
+                const Color(0xFFF1F5F9),
+                const Color(0xFF475569),
+              ),
+            'ongoing' => (
+                'Ongoing',
+                const Color(0xFFFFEDD5),
+                const Color(0xFFC2410C),
+              ),
+            _ => isSignedUp
+                ? (
+                    'Signed Up',
+                    const Color(0xFFDBEAFE),
+                    const Color(0xFF1D4ED8),
+                  )
+                : isFull
+                    ? (
+                        'Full',
+                        const Color(0xFFFEE2E2),
+                        const Color(0xFFDC2626),
+                      )
+                    : (
+                        'Open for Sign-Up',
+                        const Color(0xFFDCFCE7),
+                        const Color(0xFF15803D),
+                      ),
+          };
+
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 32),
+            children: [
+              // Hero Overview Card
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: AppColors.border),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.04),
+                      blurRadius: 16,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: badgeBg,
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Text(
+                        badgeLabel,
+                        style: TextStyle(
+                          color: badgeFg,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      operation['title']?.toString() ?? '',
+                      style: const TextStyle(
+                        color: _darkHeading,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        height: 1.25,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      operation['description']?.toString() ?? '',
+                      style: const TextStyle(
+                        color: AppColors.secondaryText,
+                        fontSize: 13.5,
+                        height: 1.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              // Schedule & Location Card
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'SCHEDULE & VENUE',
+                      style: TextStyle(
+                        color: AppColors.secondaryText,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.9,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    _detailRow(
+                      Icons.location_on_outlined,
+                      'Location',
+                      operation['location']?.toString() ?? 'Not specified',
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: Divider(height: 1, color: AppColors.border),
+                    ),
+                    _detailRow(
+                      Icons.calendar_today_outlined,
+                      'Starts',
+                      _formatDateTime(operation['starts_at']?.toString()),
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: Divider(height: 1, color: AppColors.border),
+                    ),
+                    _detailRow(
+                      Icons.access_time_rounded,
+                      'Ends',
+                      _formatDateTime(operation['ends_at']?.toString()),
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: Divider(height: 1, color: AppColors.border),
+                    ),
+                    Row(
+                      children: [
+                        Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEFF6FF),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(
+                            Icons.people_outline_rounded,
+                            size: 19,
+                            color: _primaryBlue,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  const Text(
+                                    'Volunteer Slots',
+                                    style: TextStyle(
+                                      color: AppColors.secondaryText,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  Text(
+                                    '$signedUpCount / $totalSlots ($remainingSlots left)',
+                                    style: TextStyle(
+                                      color: isFull
+                                          ? AppColors.error
+                                          : _darkHeading,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(99),
+                                child: LinearProgressIndicator(
+                                  value: progress,
+                                  minHeight: 6,
+                                  backgroundColor: const Color(0xFFE2E8F0),
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                    isFull ? AppColors.error : _buttonBlue,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              // Required Skills Card
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'REQUIRED SKILLS',
+                      style: TextStyle(
+                        color: AppColors.secondaryText,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.9,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    if (skills.isEmpty)
+                      const Text(
+                        'No specific skills required.',
+                        style: TextStyle(
+                          color: AppColors.secondaryText,
+                          fontSize: 13,
+                        ),
+                      )
+                    else
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: skills.map((skill) {
+                          final name = skill is Map
+                              ? skill['name']?.toString() ?? ''
+                              : skill.toString();
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 7,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEFF6FF),
+                              borderRadius: BorderRadius.circular(99),
+                              border: Border.all(
+                                color: const Color(0xFFBFDBFE),
+                              ),
+                            ),
+                            child: Text(
+                              name,
+                              style: const TextStyle(
+                                color: _primaryBlue,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                  ],
+                ),
+              ),
+
+              if (safetyReminder.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFFBEB),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: const Color(0xFFFDE68A)),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(
+                        Icons.verified_user_outlined,
+                        color: Color(0xFFD97706),
+                        size: 20,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Safety Reminder',
+                              style: TextStyle(
+                                color: Color(0xFF92400E),
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              safetyReminder,
+                              style: const TextStyle(
+                                color: Color(0xFF78350F),
+                                fontSize: 12,
+                                height: 1.45,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 22),
+
+              // Action Area
+              if (status == 'cancelled')
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFEF2F2),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFFECACA)),
+                  ),
+                  child: const Text(
+                    'This operation has been cancelled.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Color(0xFFDC2626),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                )
+              else if (status == 'completed')
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: const Text(
+                    'This operation has been completed.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppColors.secondaryText,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                )
+              else if (isSignedUp)
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFFDC2626),
+                      side: const BorderSide(color: Color(0xFFFCA5A5)),
+                      backgroundColor: const Color(0xFFFEF2F2),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: _isSubmitting
+                        ? null
+                        : () => _cancelOperation(controller),
+                    child: _isSubmitting
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text(
+                            'Cancel Signup',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                  ),
+                )
+              else
+                Container(
+                  height: 48,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    boxShadow: !(_isSubmitting || isFull || isUnavailable)
+                        ? [
+                            BoxShadow(
+                              color: _buttonBlue.withValues(alpha: 0.35),
+                              blurRadius: 12,
+                              offset: const Offset(0, 5),
+                            ),
+                          ]
+                        : null,
+                  ),
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _buttonBlue,
+                      disabledBackgroundColor: const Color(0xFFCBD5E1),
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: _isSubmitting || isFull || isUnavailable
+                        ? null
+                        : () => _joinOperation(controller, operation),
+                    child: _isSubmitting
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : Text(
+                            isFull ? 'Operation Full' : 'Join Operation',
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _detailRow(IconData icon, String label, String value) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: const Color(0xFFEFF6FF),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, size: 19, color: _primaryBlue),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(
+                  color: AppColors.secondaryText,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                style: const TextStyle(
+                  color: _darkHeading,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

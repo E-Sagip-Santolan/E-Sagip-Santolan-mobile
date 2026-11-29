@@ -1,23 +1,60 @@
-
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/auth_controller.dart';
+import '../../data/operations_controller.dart';
+import '../../theme/app_colors.dart';
+import '../auth/privacy_consent_screen.dart';
 import 'edit_profile_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
-  Widget _profileItem(String label, String value, IconData icon) {
-    return ListTile(
-      leading: Icon(icon, color: const Color(0xFF3B82F6)),
-      title: Text(
-        label,
-        style: const TextStyle(fontSize: 12, color: Colors.grey),
-      ),
-      subtitle: Text(
-        value.isEmpty ? 'Not provided' : value,
-        style: const TextStyle(fontSize: 15),
+  static const _primaryBlue = Color(0xFF2563EB);
+  static const _darkHeading = Color(0xFF0F172A);
+  static const _mutedIcon = Color(0xFF94A3B8);
+
+  String _initials(String fullName) {
+    final parts = fullName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return 'V';
+    if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
+    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+  }
+
+  String _skillName(dynamic skill) {
+    if (skill is Map) {
+      return skill['name']?.toString() ?? '';
+    }
+    return skill.toString();
+  }
+
+  Future<void> _toggleAvailability(
+    BuildContext context,
+    AuthController controller,
+    bool makeAvailable,
+  ) async {
+    await controller.updateProfile({
+      'availability': makeAvailable ? 'available' : 'unavailable',
+    });
+
+    if (!context.mounted) return;
+
+    if (controller.error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(controller.error!)),
+      );
+    }
+  }
+
+  void _openEditProfile(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const EditProfileScreen(),
       ),
     );
   }
@@ -25,135 +62,594 @@ class ProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final authController = context.watch<AuthController>();
+    final opsController = context.watch<OperationsController>();
     final user = authController.user ?? {};
 
     final name = user['name']?.toString() ?? 'Volunteer';
     final email = user['email']?.toString() ?? '';
+    final userId = user['id']?.toString();
+    final status = user['status']?.toString() ?? 'approved';
+    final availability = user['availability']?.toString() ?? 'available';
+    final isAvailable = availability == 'available';
+    final contact = (user['contact_number'] ?? user['phone'])?.toString() ?? '';
+    final address =
+        (user['address_area'] ?? user['address'])?.toString() ?? '';
+    final birthDate =
+        (user['birthdate'] ?? user['birth_date'])?.toString() ?? '';
+    final training = user['training']?.toString() ?? '';
+    final rawSkills = user['skills'] is List ? user['skills'] as List : [];
+    final skills = rawSkills
+        .map(_skillName)
+        .where((s) => s.trim().isNotEmpty)
+        .toList();
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('My Profile'),
-        actions: [
-          IconButton(
-            tooltip: 'Edit Profile',
-            icon: const Icon(Icons.edit_outlined),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const EditProfileScreen(),
-                ),
-              );
-            },
-          ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          const SizedBox(height: 16),
-          CircleAvatar(
-            radius: 45,
-            backgroundColor: const Color(0xFFDBEAFE),
-            child: const Icon(
-              Icons.person,
-              size: 48,
-              color: Color(0xFF3B82F6),
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        child: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            // Header
+            Container(
+              color: AppColors.surface,
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'My Profile',
+                      style: TextStyle(
+                        color: _darkHeading,
+                        fontSize: 24,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: AppColors.background,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        const Icon(
+                          Icons.notifications_none_rounded,
+                          size: 22,
+                          color: _darkHeading,
+                        ),
+                        Positioned(
+                          right: 10,
+                          top: 10,
+                          child: Container(
+                            width: 7,
+                            height: 7,
+                            decoration: const BoxDecoration(
+                              color: AppColors.error,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            name,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            email,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
-          const SizedBox(height: 24),
-          Card(
+
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Volunteer identity row
+                  Row(
+                    children: [
+                      Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Container(
+                            width: 60,
+                            height: 60,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFFFEF3C7),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Center(
+                              child: Text(
+                                _initials(name),
+                                style: const TextStyle(
+                                  color: Color(0xFF78350F),
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            right: -2,
+                            bottom: 0,
+                            child: Container(
+                              width: 22,
+                              height: 22,
+                              decoration: BoxDecoration(
+                                color: _primaryBlue,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: AppColors.background,
+                                  width: 2,
+                                ),
+                              ),
+                              child: const Icon(
+                                Icons.check_rounded,
+                                size: 13,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              name,
+                              style: const TextStyle(
+                                color: _darkHeading,
+                                fontSize: 19,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              userId != null
+                                  ? 'Community Volunteer · ID $userId'
+                                  : 'Community Volunteer',
+                              style: const TextStyle(
+                                color: AppColors.secondaryText,
+                                fontSize: 12,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.verified_user_outlined,
+                                  size: 14,
+                                  color: _primaryBlue,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  status == 'approved'
+                                      ? 'Verified volunteer'
+                                      : 'Status: $status',
+                                  style: const TextStyle(
+                                    color: _primaryBlue,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Edit Profile',
+                        style: IconButton.styleFrom(
+                          backgroundColor: AppColors.surface,
+                          side: const BorderSide(color: AppColors.border),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        onPressed: () => _openEditProfile(context),
+                        icon: const Icon(
+                          Icons.settings_outlined,
+                          size: 20,
+                          color: _darkHeading,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+
+                  // Availability toggle card
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isAvailable
+                          ? const Color(0xFFECFDF5)
+                          : const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: isAvailable
+                            ? const Color(0xFFA7F3D0)
+                            : AppColors.border,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 9,
+                          height: 9,
+                          decoration: BoxDecoration(
+                            color: isAvailable
+                                ? AppColors.success
+                                : AppColors.secondaryText,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            isAvailable
+                                ? 'Available to volunteer'
+                                : availability == 'on_operation'
+                                    ? 'Currently on operation'
+                                    : 'Unavailable to volunteer',
+                            style: const TextStyle(
+                              color: _darkHeading,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        Switch(
+                          value: isAvailable,
+                          activeThumbColor: Colors.white,
+                          activeTrackColor: AppColors.success,
+                          onChanged: authController.loading
+                              ? null
+                              : (val) => _toggleAvailability(
+                                    context,
+                                    authController,
+                                    val,
+                                  ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Summary stats card
+                  Container(
+                    padding: const EdgeInsets.symmetric(vertical: 18),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            children: [
+                              Text(
+                                '${opsController.myTasks.length}',
+                                style: const TextStyle(
+                                  color: _darkHeading,
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              const Text(
+                                'Active tasks',
+                                style: TextStyle(
+                                  color: AppColors.secondaryText,
+                                  fontSize: 11.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          width: 1,
+                          height: 34,
+                          color: AppColors.border,
+                        ),
+                        Expanded(
+                          child: Column(
+                            children: [
+                              Text(
+                                '${skills.length}',
+                                style: const TextStyle(
+                                  color: _darkHeading,
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              const Text(
+                                'Skills listed',
+                                style: TextStyle(
+                                  color: AppColors.secondaryText,
+                                  fontSize: 11.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+
+                  // Skills & certifications
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Skills & certifications',
+                          style: TextStyle(
+                            color: _darkHeading,
+                            fontSize: 16.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => _openEditProfile(context),
+                        style: TextButton.styleFrom(
+                          foregroundColor: _primaryBlue,
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: const Text(
+                          'Edit',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: skills.isEmpty
+                        ? const Text(
+                            'No skills added yet.',
+                            style: TextStyle(
+                              color: AppColors.secondaryText,
+                              fontSize: 12.5,
+                            ),
+                          )
+                        : Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: skills.map((skill) {
+                              return Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFEFF6FF),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.verified_outlined,
+                                      size: 14,
+                                      color: _primaryBlue,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      skill,
+                                      style: const TextStyle(
+                                        color: _primaryBlue,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                  ),
+                  const SizedBox(height: 20),
+
+                  // Account details card
+                  const Text(
+                    'Volunteer details',
+                    style: TextStyle(
+                      color: _darkHeading,
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Column(
+                      children: [
+                        _detailTile(Icons.mail_outline_rounded, 'Email', email),
+                        const Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.border),
+                        _detailTile(
+                          Icons.phone_outlined,
+                          'Contact Number',
+                          contact,
+                        ),
+                        const Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.border),
+                        _detailTile(
+                          Icons.location_on_outlined,
+                          'Address / Area',
+                          address,
+                        ),
+                        const Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.border),
+                        _detailTile(
+                          Icons.calendar_today_outlined,
+                          'Birth Date',
+                          birthDate,
+                        ),
+                        if (training.isNotEmpty) ...[
+                          const Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.border),
+                          _detailTile(
+                            Icons.school_outlined,
+                            'Training',
+                            training,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+
+                  // Settings & Privacy menu card
+                  Container(
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Column(
+                      children: [
+                        _menuTile(
+                          icon: Icons.account_circle_outlined,
+                          label: 'Personal Information',
+                          onTap: () => _openEditProfile(context),
+                        ),
+                        const Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.border),
+                        _menuTile(
+                          icon: Icons.lock_outline_rounded,
+                          label: 'Privacy & security',
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const PrivacyConsentScreen(),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+
+                  // Log out button
+                  SizedBox(
+                    height: 48,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: const Color(0xFFFEF2F2),
+                        foregroundColor: const Color(0xFFDC2626),
+                        side: const BorderSide(color: Color(0xFFFECACA)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                      onPressed: authController.loading
+                          ? null
+                          : () async {
+                              context.read<OperationsController>().reset();
+                              await context.read<AuthController>().logout();
+                            },
+                      icon: const Icon(Icons.logout_rounded, size: 19),
+                      label: const Text(
+                        'Log out',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _detailTile(IconData icon, String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
+        children: [
+          Icon(icon, size: 19, color: _primaryBlue),
+          const SizedBox(width: 12),
+          Expanded(
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _profileItem(
-                  'Contact Number',
-                  user['contact_number']?.toString() ?? '',
-                  Icons.phone_outlined,
+                Text(
+                  label,
+                  style: const TextStyle(
+                    color: AppColors.secondaryText,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-                const Divider(height: 1),
-                _profileItem(
-                  'Address',
-                  user['address']?.toString() ?? '',
-                  Icons.location_on_outlined,
-                ),
-                const Divider(height: 1),
-                _profileItem(
-                  'Birth Date',
-                  user['birth_date']?.toString() ?? '',
-                  Icons.calendar_today_outlined,
-                ),
-                const Divider(height: 1),
-                _profileItem(
-                  'Availability',
-                  user['availability']?.toString() ?? '',
-                  Icons.access_time,
-                ),
-                const Divider(height: 1),
-                _profileItem(
-                  'Account Status',
-                  user['status']?.toString() ?? '',
-                  Icons.verified_user_outlined,
+                const SizedBox(height: 2),
+                Text(
+                  value.isEmpty ? 'Not provided' : value,
+                  style: const TextStyle(
+                    color: _darkHeading,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 20),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Volunteer Skills',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 12),
-                  if (user['skills'] is List &&
-                      (user['skills'] as List).isNotEmpty)
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: (user['skills'] as List)
-                          .map(
-                            (skill) => Chip(
-                              label: Text(skill.toString()),
-                            ),
-                          )
-                          .toList(),
-                    )
-                  else
-                    const Text('No skills added yet.'),
-                ],
+        ],
+      ),
+    );
+  }
+
+  Widget _menuTile({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: _darkHeading),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                label,
+                style: const TextStyle(
+                  color: _darkHeading,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 28),
-          OutlinedButton.icon(
-            onPressed: authController.loading
-                ? null
-                : () async {
-                    await context.read<AuthController>().logout();
-                  },
-            icon: const Icon(Icons.logout, color: Colors.red),
-            label: const Text(
-              'Logout',
-              style: TextStyle(color: Colors.red),
-            ),
-          ),
-        ],
+            const Icon(Icons.chevron_right_rounded, color: _mutedIcon),
+          ],
+        ),
       ),
     );
   }
