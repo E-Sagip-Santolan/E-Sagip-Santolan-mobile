@@ -1,0 +1,2043 @@
+import 'dart:typed_data';
+
+import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../../data/auth_controller.dart';
+import '../../data/skills_repository.dart';
+import '../../theme/app_colors.dart';
+import 'privacy_consent_screen.dart';
+
+class RegisterScreen extends StatefulWidget {
+  const RegisterScreen({super.key});
+
+  @override
+  State<RegisterScreen> createState() => _RegisterScreenState();
+}
+
+class _RegisterScreenState extends State<RegisterScreen> {
+  static const _logoAsset = 'assets/images/e-sagip_logo.png';
+  static const _primaryBlue = Color(0xFF2563EB);
+  static const _buttonBlue = Color(0xFF3B82F6);
+  static const _brandBlue = Color(0xFF1D4ED8);
+  static const _softBlue = Color(0xFFEFF6FF);
+  static const _badgeBlue = Color(0xFFDBEAFE);
+  static const _darkHeading = Color(0xFF0F172A);
+  static const _mutedIcon = Color(0xFF94A3B8);
+  static const _maxIdBytes = 5 * 1024 * 1024; // 5 MB
+  static const _totalSteps = 4;
+
+  final _formKey = GlobalKey<FormState>();
+  final _imagePicker = ImagePicker();
+  int _currentStep = 0;
+
+  final _nameController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
+  final _contactController = TextEditingController();
+  final _addressController = TextEditingController();
+  final _trainingController = TextEditingController();
+
+  final SkillsRepository _skillsRepository = SkillsRepository();
+
+  Map<String, List<Skill>> _skillCategories = {};
+  final Set<int> _selectedSkills = {};
+
+  DateTime? _birthDate;
+  String? _availability = 'anytime';
+
+  Uint8List? _idImageBytes;
+  String? _idFileName;
+  String? _idMimeType;
+  String? _idError;
+  bool _pickingId = false;
+
+  bool _isEnglish = true;
+  bool _obscurePassword = true;
+  bool _obscureConfirmPassword = true;
+  bool _livesInBarangay = false;
+  bool _privacyConsent = false;
+  bool _loadingSkills = true;
+  bool _showStepErrors = false;
+
+  String? _skillsError;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSkills();
+  }
+
+  Future<void> _loadSkills() async {
+    try {
+      final skills = await _skillsRepository.getSkillsByCategory();
+
+      if (!mounted) return;
+
+      setState(() {
+        _skillCategories = skills;
+        _loadingSkills = false;
+        _skillsError = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _loadingSkills = false;
+        _skillsError = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+      });
+    }
+  }
+
+  bool _validateCurrentStep() {
+    final fieldsValid = _formKey.currentState?.validate() ?? true;
+
+    return switch (_currentStep) {
+      0 => fieldsValid && _privacyConsent,
+      1 => _idImageBytes != null,
+      2 =>
+        fieldsValid &&
+            _birthDate != null &&
+            _livesInBarangay &&
+            _selectedSkills.isNotEmpty,
+      3 => _availability != null,
+      _ => false,
+    };
+  }
+
+  void _continueStep() {
+    setState(() => _showStepErrors = true);
+
+    if (!_validateCurrentStep()) return;
+
+    setState(() {
+      _currentStep++;
+      _showStepErrors = false;
+    });
+  }
+
+  void _previousStep() {
+    if (_currentStep == 0) {
+      Navigator.pop(context);
+      return;
+    }
+
+    setState(() {
+      _currentStep--;
+      _showStepErrors = false;
+    });
+  }
+
+  String? _detectAllowedMime(
+    Uint8List bytes,
+    String fileName, {
+    String? reportedMime,
+  }) {
+    final lowerName = fileName.trim().toLowerCase();
+    final dotIndex = lowerName.lastIndexOf('.');
+    if (dotIndex != -1) {
+      final ext = lowerName.substring(dotIndex);
+      if (ext != '.png' && ext != '.jpg' && ext != '.jpeg') {
+        return null;
+      }
+    }
+
+    final normalizedReported = reportedMime?.trim().toLowerCase();
+    if (normalizedReported != null &&
+        normalizedReported.isNotEmpty &&
+        normalizedReported != 'image/png' &&
+        normalizedReported != 'image/jpeg' &&
+        normalizedReported != 'image/jpg') {
+      return null;
+    }
+
+    // Verify actual PNG magic bytes: 89 50 4E 47 0D 0A 1A 0A
+    if (bytes.length >= 8 &&
+        bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4E &&
+        bytes[3] == 0x47 &&
+        bytes[4] == 0x0D &&
+        bytes[5] == 0x0A &&
+        bytes[6] == 0x1A &&
+        bytes[7] == 0x0A) {
+      if (dotIndex != -1 && !lowerName.endsWith('.png')) return null;
+      return 'image/png';
+    }
+
+    // Verify actual JPEG magic bytes: FF D8 FF
+    if (bytes.length >= 3 &&
+        bytes[0] == 0xFF &&
+        bytes[1] == 0xD8 &&
+        bytes[2] == 0xFF) {
+      if (dotIndex != -1 &&
+          !lowerName.endsWith('.jpg') &&
+          !lowerName.endsWith('.jpeg')) {
+        return null;
+      }
+      return 'image/jpeg';
+    }
+
+    return null;
+  }
+
+  String _formatFileSize(int bytes) {
+    if (bytes >= 1024 * 1024) {
+      return '${(bytes / (1024 * 1024)).toStringAsFixed(2)} MB';
+    }
+    return '${(bytes / 1024).round()} KB';
+  }
+
+  void _rejectValidId(String message) {
+    setState(() {
+      _pickingId = false;
+      _idError = message;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  Future<void> _pickValidId(ImageSource source) async {
+    setState(() {
+      _pickingId = true;
+      _idError = null;
+    });
+
+    try {
+      // Do NOT pass maxWidth/maxHeight/imageQuality so the original file format
+      // and byte size are preserved for strict JPG/PNG and <= 5 MB validation.
+      final picked = await _imagePicker.pickImage(source: source);
+
+      if (!mounted) return;
+
+      if (picked == null) {
+        setState(() => _pickingId = false);
+        return;
+      }
+
+      // Check file size before reading bytes into memory
+      final fileSize = await picked.length();
+      if (!mounted) return;
+
+      if (fileSize <= 0) {
+        _rejectValidId('Selected file is empty. Please choose a valid JPG or PNG image.');
+        return;
+      }
+
+      if (fileSize > _maxIdBytes) {
+        _rejectValidId(
+          'File is too large (${_formatFileSize(fileSize)}). Maximum allowed size is 5 MB.',
+        );
+        return;
+      }
+
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+
+      if (bytes.length > _maxIdBytes) {
+        _rejectValidId(
+          'File is too large (${_formatFileSize(bytes.length)}). Maximum allowed size is 5 MB.',
+        );
+        return;
+      }
+
+      final mime = _detectAllowedMime(
+        bytes,
+        picked.name,
+        reportedMime: picked.mimeType,
+      );
+      if (mime == null) {
+        _rejectValidId(
+          'Invalid file format. Only JPG and PNG images are allowed.',
+        );
+        return;
+      }
+
+      setState(() {
+        _idImageBytes = bytes;
+        _idFileName = picked.name;
+        _idMimeType = mime;
+        _idError = null;
+        _pickingId = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      _rejectValidId(
+        source == ImageSource.camera
+            ? 'Camera is unavailable on this device. Please choose a photo from your gallery.'
+            : 'Unable to load the selected photo. Please try again.',
+      );
+    }
+  }
+
+  Future<void> _showIdSourceSheet() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFCBD5E1),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Upload a valid ID',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: _darkHeading,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'JPG or PNG · Maximum 5 MB',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: AppColors.secondaryText,
+                  fontSize: 12,
+                ),
+              ),
+              const SizedBox(height: 18),
+              ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: const BorderSide(color: AppColors.border),
+                ),
+                leading: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: _softBlue,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.camera_alt_outlined,
+                    color: _primaryBlue,
+                  ),
+                ),
+                title: const Text(
+                  'Take a photo',
+                  style: TextStyle(
+                    color: _darkHeading,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                subtitle: const Text(
+                  'Use your camera to capture your ID',
+                  style: TextStyle(fontSize: 12),
+                ),
+                onTap: () => Navigator.pop(context, ImageSource.camera),
+              ),
+              const SizedBox(height: 10),
+              ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: const BorderSide(color: AppColors.border),
+                ),
+                leading: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: _softBlue,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.photo_library_outlined,
+                    color: _primaryBlue,
+                  ),
+                ),
+                title: const Text(
+                  'Choose from gallery',
+                  style: TextStyle(
+                    color: _darkHeading,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                subtitle: const Text(
+                  'Select an existing JPG or PNG photo',
+                  style: TextStyle(fontSize: 12),
+                ),
+                onTap: () => Navigator.pop(context, ImageSource.gallery),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (source != null && mounted) {
+      await _pickValidId(source);
+    }
+  }
+
+  Future<void> _selectBirthDate() async {
+    final now = DateTime.now();
+
+    final selectedDate = await showDatePicker(
+      context: context,
+      initialDate: _birthDate ?? DateTime(now.year - 18, now.month, now.day),
+      firstDate: DateTime(1940),
+      lastDate: DateTime(now.year - 18, now.month, now.day),
+    );
+
+    if (selectedDate != null) {
+      setState(() {
+        _birthDate = selectedDate;
+      });
+    }
+  }
+
+  Future<void> _openPrivacyNotice() async {
+    final accepted = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const PrivacyConsentScreen(),
+      ),
+    );
+
+    if (accepted == true && mounted) {
+      setState(() {
+        _privacyConsent = true;
+      });
+    }
+  }
+
+  Future<void> _register() async {
+    setState(() => _showStepErrors = true);
+
+    if (!_validateCurrentStep()) return;
+
+    final controller = context.read<AuthController>();
+
+    await controller.register({
+      'name': _nameController.text.trim(),
+      'email': _emailController.text.trim(),
+      'password': _passwordController.text,
+      'password_confirmation': _confirmPasswordController.text,
+      'contact_number': _contactController.text.trim(),
+      'address_area': _addressController.text.trim(),
+      'birthdate': _birthDate!.toIso8601String().split('T').first,
+      'is_resident': _livesInBarangay,
+      'availability': 'available',
+      if (_trainingController.text.trim().isNotEmpty)
+        'training': _trainingController.text.trim(),
+      'skills': _selectedSkills.toList(),
+      'consent': _privacyConsent,
+      'policy_version': '1.0',
+      if (_idImageBytes != null) ...{
+        'valid_id_bytes': _idImageBytes!,
+        'valid_id_filename': _idFileName ??
+            (_idMimeType == 'image/png' ? 'valid_id.png' : 'valid_id.jpg'),
+      },
+    });
+
+    if (!mounted) return;
+
+    if (controller.error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(controller.error!)),
+      );
+      return;
+    }
+
+    Navigator.popUntil(context, (route) => route.isFirst);
+  }
+
+  String _formatBirthDate(DateTime date) {
+    final now = DateTime.now();
+    var age = now.year - date.year;
+    if (now.month < date.month ||
+        (now.month == date.month && now.day < date.day)) {
+      age--;
+    }
+    final formatted = MaterialLocalizations.of(context).formatMediumDate(date);
+    return '$formatted  ·  $age yrs old';
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    _confirmPasswordController.dispose();
+    _contactController.dispose();
+    _addressController.dispose();
+    _trainingController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final authController = context.watch<AuthController>();
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        child: Form(
+          key: _formKey,
+          autovalidateMode: _showStepErrors
+              ? AutovalidateMode.onUserInteraction
+              : AutovalidateMode.disabled,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 460),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildTopBar(),
+                    const SizedBox(height: 16),
+                    _buildProgressIndicator(),
+                    const SizedBox(height: 12),
+                    _buildStepNavRow(),
+                    const SizedBox(height: 18),
+
+                    if (_currentStep == 0) _buildStepOne(authController),
+                    if (_currentStep == 1) _buildStepTwoValidId(authController),
+                    if (_currentStep == 2)
+                      _buildStepThreeProfile(authController),
+                    if (_currentStep == 3)
+                      _buildStepFourAvailability(authController),
+
+                    if (authController.isWakingServer)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 12),
+                        child: Text(
+                          'Waking the server, this can take up to a minute.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: AppColors.secondaryText,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ---------- SHARED HEADER ----------
+
+  Widget _buildTopBar() {
+    return Row(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: Image.asset(
+            _logoAsset,
+            width: 36,
+            height: 36,
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: const Color(0xFF003B36),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(
+                Icons.volunteer_activism,
+                size: 20,
+                color: AppColors.accentOrange,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        const Text(
+          'E-Sagip',
+          style: TextStyle(
+            color: _brandBlue,
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const Spacer(),
+        _buildLanguageToggle(),
+      ],
+    );
+  }
+
+  Widget _buildLanguageToggle() {
+    Widget chip(String label, bool selected, VoidCallback onTap) {
+      return GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+          decoration: BoxDecoration(
+            color: selected ? _primaryBlue : Colors.transparent,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: selected ? Colors.white : AppColors.secondaryText,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF1F5F9),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          chip('EN', _isEnglish, () => setState(() => _isEnglish = true)),
+          chip('FIL', !_isEnglish, () => setState(() => _isEnglish = false)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProgressIndicator() {
+    return Row(
+      children: List.generate(_totalSteps, (index) {
+        return Expanded(
+          child: Container(
+            height: 4,
+            margin: EdgeInsets.only(right: index == _totalSteps - 1 ? 0 : 8),
+            decoration: BoxDecoration(
+              color: index <= _currentStep
+                  ? _buttonBlue
+                  : const Color(0xFFBFDBFE),
+              borderRadius: BorderRadius.circular(99),
+            ),
+          ),
+        );
+      }),
+    );
+  }
+
+  Widget _buildStepNavRow() {
+    return Row(
+      children: [
+        InkWell(
+          onTap: _previousStep,
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.arrow_back,
+                  size: 16,
+                  color: AppColors.secondaryText,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  _currentStep == 0 ? 'Back to login' : 'Back',
+                  style: const TextStyle(
+                    color: AppColors.secondaryText,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const Spacer(),
+        Text(
+          'Step ${_currentStep + 1} of $_totalSteps',
+          style: const TextStyle(
+            color: AppColors.secondaryText,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ---------- STEP 1: ACCOUNT ----------
+
+  Widget _buildStepOne(AuthController authController) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: _buildIconBadge(
+            icon: Icons.person_outline_rounded,
+            badgeIcon: Icons.check_rounded,
+          ),
+        ),
+        const SizedBox(height: 16),
+        const Text(
+          'JOIN THE COMMUNITY',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: _buttonBlue,
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 1.2,
+          ),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'Create your account',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: AppColors.primaryText,
+            fontSize: 25,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'Tell us a little about yourself to begin your volunteer journey in Santolan.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: AppColors.secondaryText,
+            fontSize: 12,
+            height: 1.45,
+          ),
+        ),
+        const SizedBox(height: 22),
+
+        _buildFormCard(
+          children: [
+            _fieldLabel('Full name'),
+            const SizedBox(height: 6),
+            TextFormField(
+              controller: _nameController,
+              decoration: _inputDecoration(
+                hint: 'Enter your full name',
+                icon: Icons.person_outline_rounded,
+              ),
+              validator: (value) {
+                if (value == null || value.trim().isEmpty) {
+                  return 'Full name is required.';
+                }
+                if (value.trim().length < 2) {
+                  return 'Please enter a valid name.';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 14),
+
+            _fieldLabel('Email address'),
+            const SizedBox(height: 6),
+            TextFormField(
+              controller: _emailController,
+              keyboardType: TextInputType.emailAddress,
+              decoration: _inputDecoration(
+                hint: 'Enter your email',
+                icon: Icons.mail_outline_rounded,
+              ),
+              validator: (value) {
+                if (value == null || value.trim().isEmpty) {
+                  return 'Email is required.';
+                }
+                final emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+                if (!emailRegex.hasMatch(value.trim())) {
+                  return 'Enter a valid email address.';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 14),
+
+            _fieldLabel('Password'),
+            const SizedBox(height: 6),
+            TextFormField(
+              controller: _passwordController,
+              obscureText: _obscurePassword,
+              decoration: _inputDecoration(
+                hint: 'Create a password',
+                icon: Icons.vpn_key_outlined,
+              ).copyWith(
+                suffixIcon: IconButton(
+                  icon: Icon(
+                    _obscurePassword
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                    size: 19,
+                    color: _mutedIcon,
+                  ),
+                  onPressed: () =>
+                      setState(() => _obscurePassword = !_obscurePassword),
+                ),
+              ),
+              validator: (value) {
+                if (value == null || value.isEmpty) {
+                  return 'Password is required.';
+                }
+                if (value.length < 8) {
+                  return 'Password must be at least 8 characters.';
+                }
+                if (!RegExp(r'[A-Za-z]').hasMatch(value) ||
+                    !RegExp(r'[0-9]').hasMatch(value)) {
+                  return 'Password must contain letters and numbers.';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 14),
+
+            _fieldLabel('Confirm password'),
+            const SizedBox(height: 6),
+            TextFormField(
+              controller: _confirmPasswordController,
+              obscureText: _obscureConfirmPassword,
+              decoration: _inputDecoration(
+                hint: 'Re-enter your password',
+                icon: Icons.lock_outline_rounded,
+              ).copyWith(
+                suffixIcon: IconButton(
+                  icon: Icon(
+                    _obscureConfirmPassword
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                    size: 19,
+                    color: _mutedIcon,
+                  ),
+                  onPressed: () => setState(
+                    () => _obscureConfirmPassword = !_obscureConfirmPassword,
+                  ),
+                ),
+              ),
+              validator: (value) {
+                if (value == null || value.isEmpty) {
+                  return 'Please confirm your password.';
+                }
+                if (value != _passwordController.text) {
+                  return 'Passwords do not match.';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 14),
+
+            // Privacy consent row
+            InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: _openPrivacyNotice,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: Checkbox(
+                        value: _privacyConsent,
+                        activeColor: _primaryBlue,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        onChanged: (value) {
+                          if (value == true) {
+                            _openPrivacyNotice();
+                          } else {
+                            setState(() => _privacyConsent = false);
+                          }
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: RichText(
+                        text: const TextSpan(
+                          style: TextStyle(
+                            color: AppColors.secondaryText,
+                            fontSize: 11.5,
+                            height: 1.35,
+                          ),
+                          children: [
+                            TextSpan(text: 'I agree to the '),
+                            TextSpan(
+                              text: 'Terms of Service and Privacy Policy',
+                              style: TextStyle(
+                                color: _primaryBlue,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            TextSpan(text: '.'),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            if (_showStepErrors && !_privacyConsent)
+              const Padding(
+                padding: EdgeInsets.only(top: 6),
+                child: Text(
+                  'Please review and accept the privacy notice to continue.',
+                  style: TextStyle(color: AppColors.error, fontSize: 11),
+                ),
+              ),
+
+            const SizedBox(height: 18),
+
+            _buildPrimaryButton(
+              label: 'Continue',
+              onPressed: authController.loading ? null : _continueStep,
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+
+        // Security footer banner
+        _buildProtectionCard(
+          title: 'Your information is secure',
+          body: 'Personal details are protected by Barangay Santolan DRRMO.',
+        ),
+      ],
+    );
+  }
+
+  // ---------- STEP 2: IDENTITY VERIFICATION (VALID ID) ----------
+
+  Widget _buildStepTwoValidId(AuthController authController) {
+    final hasId = _idImageBytes != null;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: _buildIconBadge(
+            icon: Icons.description_outlined,
+            badgeIcon: Icons.verified_user_outlined,
+          ),
+        ),
+        const SizedBox(height: 16),
+        const Text(
+          'IDENTITY VERIFICATION',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: _buttonBlue,
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 1.2,
+          ),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'Upload a valid ID',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: AppColors.primaryText,
+            fontSize: 25,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'We use your ID to confirm your identity and verify that you meet the volunteer age requirement.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: AppColors.secondaryText,
+            fontSize: 12,
+            height: 1.45,
+          ),
+        ),
+        const SizedBox(height: 22),
+
+        // Empty dropzone OR Filled preview card
+        if (!hasId) _buildIdUploadDropzone() else _buildIdPreviewCard(),
+
+        if (_idError != null) ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFEF2F2),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFFECACA)),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.error_outline_rounded,
+                  size: 18,
+                  color: Color(0xFFDC2626),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _idError!,
+                    style: const TextStyle(
+                      color: Color(0xFF991B1B),
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+
+        const SizedBox(height: 14),
+
+        // Accepted IDs card
+        Container(
+          padding: const EdgeInsets.all(15),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Accepted IDs',
+                style: TextStyle(
+                  color: AppColors.primaryText,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              SizedBox(height: 4),
+              Text(
+                "National ID, passport, driver's license, school ID, or any government-issued ID.",
+                style: TextStyle(
+                  color: AppColors.secondaryText,
+                  fontSize: 11.5,
+                  height: 1.4,
+                ),
+              ),
+              SizedBox(height: 6),
+              Text(
+                'JPG or PNG · Maximum 5 MB',
+                style: TextStyle(
+                  color: _primaryBlue,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // Your ID is protected banner
+        _buildProtectionCard(
+          title: 'Your ID is protected',
+          body:
+              'It will only be reviewed by authorized Barangay Santolan personnel for verification.',
+        ),
+        const SizedBox(height: 20),
+
+        _buildPrimaryButton(
+          label: 'Continue',
+          onPressed: (!hasId || authController.loading) ? null : _continueStep,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildIdUploadDropzone() {
+    return CustomPaint(
+      painter: _DashedRoundedBorderPainter(
+        color: const Color(0xFF93C5FD),
+        radius: 20,
+      ),
+      child: Material(
+        color: const Color(0xFFF8FBFF),
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: _pickingId ? null : _showIdSourceSheet,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+            child: Column(
+              children: [
+                Container(
+                  width: 54,
+                  height: 54,
+                  decoration: BoxDecoration(
+                    color: _badgeBlue,
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                  child: const Icon(
+                    Icons.camera_alt_outlined,
+                    size: 26,
+                    color: _primaryBlue,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'Take a photo or upload an ID',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: _darkHeading,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Make sure your name, photo, and birth date are clear.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: AppColors.secondaryText,
+                    fontSize: 12,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: AppColors.surface,
+                    foregroundColor: _primaryBlue,
+                    side: const BorderSide(color: AppColors.border),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 11,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  onPressed: _pickingId ? null : _showIdSourceSheet,
+                  icon: _pickingId
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.file_upload_outlined, size: 18),
+                  label: Text(
+                    _pickingId ? 'Loading...' : 'Choose photo',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildIdPreviewCard() {
+    final fileName = _idFileName ?? 'valid_id.jpg';
+    final formatLabel = _idMimeType == 'image/png' ? 'PNG' : 'JPG';
+    final sizeLabel = _formatFileSize(_idImageBytes!.length);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Image preview with "Photo ready" pill
+          ClipRRect(
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(19),
+            ),
+            child: Stack(
+              children: [
+                Image.memory(
+                  _idImageBytes!,
+                  height: 196,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                ),
+                Positioned(
+                  right: 12,
+                  bottom: 12,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFDCFCE7).withValues(alpha: 0.95),
+                      borderRadius: BorderRadius.circular(99),
+                      border: Border.all(color: const Color(0xFF86EFAC)),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.check_circle_outline_rounded,
+                          size: 15,
+                          color: Color(0xFF15803D),
+                        ),
+                        SizedBox(width: 5),
+                        Text(
+                          'Photo ready',
+                          style: TextStyle(
+                            color: Color(0xFF15803D),
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // File info + remove button
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        fileName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: _darkHeading,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '$formatLabel · $sizeLabel · Ready for verification',
+                        style: const TextStyle(
+                          color: AppColors.secondaryText,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Tooltip(
+                  message: 'Remove photo',
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () {
+                      setState(() {
+                        _idImageBytes = null;
+                        _idFileName = null;
+                        _idMimeType = null;
+                        _idError = null;
+                      });
+                    },
+                    child: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEF2F2),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFFECACA)),
+                      ),
+                      child: const Icon(
+                        Icons.delete_outline_rounded,
+                        size: 20,
+                        color: Color(0xFFDC2626),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ---------- STEP 3: PROFILE & SKILLS ----------
+
+  Widget _buildStepThreeProfile(AuthController authController) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'VOLUNTEER PROFILE & ELIGIBILITY',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: _primaryBlue,
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 1.1,
+          ),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'Tell us about yourself',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: _darkHeading,
+            fontSize: 25,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'Confirm Santolan residency (18+) and select the skills you can offer during operations.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: AppColors.secondaryText,
+            fontSize: 12,
+            height: 1.45,
+          ),
+        ),
+        const SizedBox(height: 20),
+
+        _buildFormCard(
+          children: [
+            _fieldLabel('Contact number'),
+            const SizedBox(height: 6),
+            TextFormField(
+              controller: _contactController,
+              keyboardType: TextInputType.phone,
+              decoration: _inputDecoration(
+                hint: '09xxxxxxxxx or +639xxxxxxxxx',
+              ),
+              validator: (value) {
+                if (value == null || value.trim().isEmpty) {
+                  return 'Contact number is required.';
+                }
+                final phoneRegex = RegExp(r'^(09\d{9}|\+639\d{9})$');
+                if (!phoneRegex.hasMatch(value.trim())) {
+                  return 'Enter a valid Philippine mobile number.';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 14),
+
+            _fieldLabel('Barangay Santolan address / zone'),
+            const SizedBox(height: 6),
+            TextFormField(
+              controller: _addressController,
+              decoration: _inputDecoration(
+                hint: 'e.g. Zone 2, Tawiran St., Santolan',
+              ),
+              validator: (value) {
+                if (value == null || value.trim().isEmpty) {
+                  return 'Address is required.';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 14),
+
+            _fieldLabel('Birthdate (18+ required)'),
+            const SizedBox(height: 6),
+            InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: _selectBirthDate,
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 15,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.background,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: _showStepErrors && _birthDate == null
+                        ? AppColors.error
+                        : AppColors.border,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _birthDate == null
+                            ? 'Select your birth date'
+                            : _formatBirthDate(_birthDate!),
+                        style: TextStyle(
+                          color: _birthDate == null
+                              ? _mutedIcon
+                              : AppColors.primaryText,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                    const Icon(
+                      Icons.calendar_today_outlined,
+                      size: 18,
+                      color: _mutedIcon,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (_showStepErrors && _birthDate == null)
+              const Padding(
+                padding: EdgeInsets.only(top: 6),
+                child: Text(
+                  'Select your birth date. You must be 18 or older.',
+                  style: TextStyle(color: AppColors.error, fontSize: 11),
+                ),
+              ),
+            const SizedBox(height: 14),
+
+            _fieldLabel('Relevant training (optional)'),
+            const SizedBox(height: 6),
+            TextFormField(
+              controller: _trainingController,
+              decoration: _inputDecoration(
+                hint: 'e.g. Red Cross Basic First Aid (2025)',
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Residency confirmation card
+            InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () =>
+                  setState(() => _livesInBarangay = !_livesInBarangay),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: _livesInBarangay ? _softBlue : AppColors.background,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: _showStepErrors && !_livesInBarangay
+                        ? AppColors.error
+                        : _livesInBarangay
+                            ? const Color(0xFFBFDBFE)
+                            : AppColors.border,
+                  ),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: Checkbox(
+                        value: _livesInBarangay,
+                        activeColor: _primaryBlue,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        onChanged: (v) =>
+                            setState(() => _livesInBarangay = v ?? false),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'I confirm I am a resident of Barangay Santolan, Pasig City.',
+                        style: TextStyle(
+                          color: _livesInBarangay
+                              ? _brandBlue
+                              : AppColors.primaryText,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          height: 1.35,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (_showStepErrors && !_livesInBarangay)
+              const Padding(
+                padding: EdgeInsets.only(top: 6),
+                child: Text(
+                  'You must confirm Barangay Santolan residency.',
+                  style: TextStyle(color: AppColors.error, fontSize: 11),
+                ),
+              ),
+            const SizedBox(height: 16),
+
+            _fieldLabel('Select your skills'),
+            const SizedBox(height: 10),
+
+            if (_loadingSkills)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 16),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (_skillsError != null)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _skillsError!,
+                    style: const TextStyle(color: AppColors.error, fontSize: 12),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      setState(() {
+                        _loadingSkills = true;
+                        _skillsError = null;
+                      });
+                      _loadSkills();
+                    },
+                    child: const Text('Retry'),
+                  ),
+                ],
+              )
+            else
+              ..._skillCategories.entries.map((entry) {
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (_skillCategories.length > 1) ...[
+                        Text(
+                          entry.key,
+                          style: const TextStyle(
+                            color: AppColors.secondaryText,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                      ],
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: entry.value.map((skill) {
+                          final selected = _selectedSkills.contains(skill.id);
+                          return GestureDetector(
+                            onTap: () {
+                              setState(() {
+                                if (selected) {
+                                  _selectedSkills.remove(skill.id);
+                                } else {
+                                  _selectedSkills.add(skill.id);
+                                }
+                              });
+                            },
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 160),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 9,
+                              ),
+                              decoration: BoxDecoration(
+                                color: selected
+                                    ? _primaryBlue
+                                    : AppColors.background,
+                                borderRadius: BorderRadius.circular(99),
+                                border: Border.all(
+                                  color: selected
+                                      ? _primaryBlue
+                                      : AppColors.border,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (selected) ...[
+                                    const Icon(
+                                      Icons.check_rounded,
+                                      size: 14,
+                                      color: Colors.white,
+                                    ),
+                                    const SizedBox(width: 5),
+                                  ],
+                                  Text(
+                                    skill.name,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: selected
+                                          ? Colors.white
+                                          : const Color(0xFF475569),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+
+            if (_showStepErrors && _selectedSkills.isEmpty)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 8),
+                child: Text(
+                  'Please select at least one skill.',
+                  style: TextStyle(color: AppColors.error, fontSize: 11),
+                ),
+              ),
+
+            const SizedBox(height: 12),
+
+            _buildPrimaryButton(
+              label: 'Continue',
+              onPressed: authController.loading ? null : _continueStep,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  // ---------- STEP 4: AVAILABILITY ----------
+
+  Widget _buildStepFourAvailability(AuthController authController) {
+    final options = [
+      (
+        value: 'anytime',
+        title: 'Anytime',
+        subtitle: 'I can respond on short notice',
+      ),
+      (
+        value: 'weekdays',
+        title: 'Weekdays',
+        subtitle: 'Monday to Friday',
+      ),
+      (
+        value: 'weekends',
+        title: 'Weekends',
+        subtitle: 'Saturday and Sunday',
+      ),
+      (
+        value: 'emergency_only',
+        title: 'Emergency only',
+        subtitle: 'Notify me for urgent operations',
+      ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: _buildIconBadge(
+            icon: Icons.calendar_today_rounded,
+            badgeIcon: Icons.check_rounded,
+          ),
+        ),
+        const SizedBox(height: 16),
+        const Text(
+          'ONE LAST STEP',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: _primaryBlue,
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 1.2,
+          ),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'When can you volunteer?',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: _darkHeading,
+            fontSize: 24,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'Choose your usual availability. You can change this anytime from your profile.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: AppColors.secondaryText,
+            fontSize: 12,
+            height: 1.45,
+          ),
+        ),
+        const SizedBox(height: 22),
+
+        ...options.map((opt) {
+          final selected = _availability == opt.value;
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: () => setState(() => _availability = opt.value),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 16,
+                ),
+                decoration: BoxDecoration(
+                  color: selected ? _softBlue : AppColors.surface,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: selected ? _primaryBlue : AppColors.border,
+                    width: selected ? 1.5 : 1,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            opt.title,
+                            style: const TextStyle(
+                              color: _darkHeading,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            opt.subtitle,
+                            style: const TextStyle(
+                              color: AppColors.secondaryText,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Container(
+                      width: 24,
+                      height: 24,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: selected ? _primaryBlue : Colors.transparent,
+                        border: Border.all(
+                          color: selected
+                              ? _primaryBlue
+                              : const Color(0xFFCBD5E1),
+                          width: 1.5,
+                        ),
+                      ),
+                      child: selected
+                          ? const Icon(
+                              Icons.check_rounded,
+                              size: 15,
+                              color: Colors.white,
+                            )
+                          : null,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }),
+
+        const SizedBox(height: 14),
+
+        _buildPrimaryButton(
+          label: 'Finish setup',
+          loading: authController.loading,
+          onPressed: authController.loading ? null : _register,
+        ),
+      ],
+    );
+  }
+
+  // ---------- UI HELPERS ----------
+
+  Widget _buildIconBadge({
+    required IconData icon,
+    IconData? badgeIcon,
+  }) {
+    return SizedBox(
+      width: 68,
+      height: 68,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(
+              color: _badgeBlue,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Icon(icon, size: 30, color: _primaryBlue),
+          ),
+          if (badgeIcon != null)
+            Positioned(
+              right: 0,
+              bottom: 0,
+              child: Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  color: AppColors.success,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 2),
+                ),
+                child: Icon(
+                  badgeIcon,
+                  size: 13,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProtectionCard({
+    required String title,
+    required String body,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF1F5F9),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(top: 2),
+            child: Icon(
+              Icons.lock_outline_rounded,
+              size: 18,
+              color: _buttonBlue,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: AppColors.primaryText,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  body,
+                  style: const TextStyle(
+                    color: AppColors.secondaryText,
+                    fontSize: 10.5,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFormCard({required List<Widget> children}) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: AppColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    );
+  }
+
+  Widget _buildPrimaryButton({
+    required String label,
+    required VoidCallback? onPressed,
+    bool loading = false,
+  }) {
+    return Container(
+      height: 48,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: onPressed != null
+            ? [
+                BoxShadow(
+                  color: _buttonBlue.withValues(alpha: 0.35),
+                  blurRadius: 12,
+                  offset: const Offset(0, 5),
+                ),
+              ]
+            : null,
+      ),
+      child: FilledButton(
+        style: FilledButton.styleFrom(
+          backgroundColor: _buttonBlue,
+          disabledBackgroundColor: const Color(0xFFCBD5E1),
+          foregroundColor: Colors.white,
+          disabledForegroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+        onPressed: onPressed,
+        child: loading
+            ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              )
+            : Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  const Icon(Icons.arrow_forward, size: 17),
+                ],
+              ),
+      ),
+    );
+  }
+
+  Widget _fieldLabel(String text) {
+    return Text(
+      text,
+      style: const TextStyle(
+        color: AppColors.primaryText,
+        fontSize: 12,
+        fontWeight: FontWeight.w700,
+      ),
+    );
+  }
+
+  InputDecoration _inputDecoration({
+    required String hint,
+    IconData? icon,
+  }) {
+    OutlineInputBorder border(Color color) => OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: color),
+        );
+
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: const TextStyle(color: _mutedIcon, fontSize: 13),
+      prefixIcon:
+          icon != null ? Icon(icon, size: 19, color: _mutedIcon) : null,
+      filled: true,
+      fillColor: AppColors.background,
+      contentPadding: EdgeInsets.symmetric(
+        horizontal: icon != null ? 12 : 14,
+        vertical: 14,
+      ),
+      border: border(AppColors.border),
+      enabledBorder: border(AppColors.border),
+      focusedBorder: border(_primaryBlue),
+      errorBorder: border(AppColors.error),
+      focusedErrorBorder: border(AppColors.error),
+    );
+  }
+}
+
+class _DashedRoundedBorderPainter extends CustomPainter {
+  final Color color;
+  final double radius;
+
+  const _DashedRoundedBorderPainter({
+    required this.color,
+    required this.radius,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1.4
+      ..style = PaintingStyle.stroke;
+
+    final rrect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(0.7, 0.7, size.width - 1.4, size.height - 1.4),
+      Radius.circular(radius),
+    );
+    final path = Path()..addRRect(rrect);
+
+    const dashWidth = 6.0;
+    const dashSpace = 4.0;
+    for (final metric in path.computeMetrics()) {
+      double distance = 0;
+      while (distance < metric.length) {
+        final end = (distance + dashWidth).clamp(0.0, metric.length);
+        canvas.drawPath(metric.extractPath(distance, end), paint);
+        distance += dashWidth + dashSpace;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedRoundedBorderPainter oldDelegate) {
+    return oldDelegate.color != color || oldDelegate.radius != radius;
+  }
+}
