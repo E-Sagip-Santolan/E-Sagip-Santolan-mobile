@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../data/operations_controller.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/skeleton_loader.dart';
 import 'safety_reminder_dialog.dart';
 
 class OperationDetailScreen extends StatefulWidget {
@@ -227,8 +228,9 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
         builder: (context, controller, child) {
           final operation = controller.selectedOperation;
 
-          if (controller.isLoading && operation == null) {
-            return const Center(child: CircularProgressIndicator());
+          if (controller.isLoading &&
+              (operation == null || operation['id'] != widget.operationId)) {
+            return const OperationDetailSkeleton();
           }
 
           if (controller.error != null && operation == null) {

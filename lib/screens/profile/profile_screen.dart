@@ -4,15 +4,57 @@ import 'package:provider/provider.dart';
 import '../../data/auth_controller.dart';
 import '../../data/operations_controller.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/skeleton_loader.dart';
 import '../auth/privacy_consent_screen.dart';
 import 'edit_profile_screen.dart';
 
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
   static const _primaryBlue = Color(0xFF2563EB);
   static const _darkHeading = Color(0xFF0F172A);
   static const _mutedIcon = Color(0xFF94A3B8);
+
+  bool _isInitialProfileLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _ensureFullProfileLoaded();
+    });
+  }
+
+  bool _hasProfileDetails(Map<String, dynamic>? user) {
+    if (user == null) return false;
+    final contact = (user['contact_number'] ?? user['phone'])?.toString() ?? '';
+    final address =
+        (user['address_area'] ?? user['address'])?.toString() ?? '';
+    final birthDate =
+        (user['birthdate'] ?? user['birth_date'])?.toString() ?? '';
+    return contact.isNotEmpty || address.isNotEmpty || birthDate.isNotEmpty;
+  }
+
+  Future<void> _ensureFullProfileLoaded() async {
+    final controller = context.read<AuthController>();
+    if (!_hasProfileDetails(controller.user) && !controller.loading) {
+      setState(() => _isInitialProfileLoading = true);
+      await controller.loadUser();
+      if (mounted) {
+        setState(() => _isInitialProfileLoading = false);
+      }
+    }
+  }
+
+  Future<void> _refreshProfile() async {
+    await context.read<AuthController>().loadUser();
+  }
 
   String _initials(String fullName) {
     final parts = fullName
@@ -86,9 +128,12 @@ class ProfileScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
-        child: ListView(
-          padding: EdgeInsets.zero,
-          children: [
+        child: RefreshIndicator(
+          onRefresh: _refreshProfile,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.zero,
+            children: [
             // Header
             Container(
               color: AppColors.surface,
@@ -140,123 +185,111 @@ class ProfileScreen extends StatelessWidget {
               ),
             ),
 
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Volunteer identity row
-                  Row(
-                    children: [
-                      Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          Container(
-                            width: 60,
-                            height: 60,
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFFEF3C7),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Center(
-                              child: Text(
-                                _initials(name),
-                                style: const TextStyle(
-                                  color: Color(0xFF78350F),
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                          ),
-                          Positioned(
-                            right: -2,
-                            bottom: 0,
-                            child: Container(
-                              width: 22,
-                              height: 22,
-                              decoration: BoxDecoration(
-                                color: _primaryBlue,
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: AppColors.background,
-                                  width: 2,
-                                ),
-                              ),
-                              child: const Icon(
-                                Icons.check_rounded,
-                                size: 13,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+            if ((_isInitialProfileLoading || authController.loading) &&
+                !_hasProfileDetails(authController.user))
+              const ProfileSkeleton()
+            else
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Volunteer identity row
+                    Row(
+                      children: [
+                        Stack(
+                          clipBehavior: Clip.none,
                           children: [
-                            Text(
-                              name,
-                              style: const TextStyle(
-                                color: _darkHeading,
-                                fontSize: 19,
-                                fontWeight: FontWeight.w700,
+                            Container(
+                              width: 60,
+                              height: 60,
+                              decoration: const BoxDecoration(
+                                color: Color(0xFFFEF3C7),
+                                shape: BoxShape.circle,
                               ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              userId != null
-                                  ? 'Community Volunteer · ID $userId'
-                                  : 'Community Volunteer',
-                              style: const TextStyle(
-                                color: AppColors.secondaryText,
-                                fontSize: 12,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Row(
-                              children: [
-                                const Icon(
-                                  Icons.verified_user_outlined,
-                                  size: 14,
-                                  color: _primaryBlue,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  status == 'approved'
-                                      ? 'Verified volunteer'
-                                      : 'Status: $status',
+                              child: Center(
+                                child: Text(
+                                  _initials(name),
                                   style: const TextStyle(
-                                    color: _primaryBlue,
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF78350F),
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w800,
                                   ),
                                 ),
-                              ],
+                              ),
+                            ),
+                            Positioned(
+                              right: -2,
+                              bottom: 0,
+                              child: Container(
+                                width: 22,
+                                height: 22,
+                                decoration: BoxDecoration(
+                                  color: _primaryBlue,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: AppColors.background,
+                                    width: 2,
+                                  ),
+                                ),
+                                child: const Icon(
+                                  Icons.check_rounded,
+                                  size: 13,
+                                  color: Colors.white,
+                                ),
+                              ),
                             ),
                           ],
                         ),
-                      ),
-                      IconButton(
-                        tooltip: 'Edit Profile',
-                        style: IconButton.styleFrom(
-                          backgroundColor: AppColors.surface,
-                          side: const BorderSide(color: AppColors.border),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                name,
+                                style: const TextStyle(
+                                  color: _darkHeading,
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                userId != null
+                                    ? 'Community Volunteer · ID $userId'
+                                    : 'Community Volunteer',
+                                style: const TextStyle(
+                                  color: AppColors.secondaryText,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Row(
+                                children: [
+                                  const Icon(
+                                    Icons.verified_user_outlined,
+                                    size: 14,
+                                    color: _primaryBlue,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    status == 'approved'
+                                        ? 'Verified volunteer'
+                                        : 'Status: $status',
+                                    style: const TextStyle(
+                                      color: _primaryBlue,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ),
                         ),
-                        onPressed: () => _openEditProfile(context),
-                        icon: const Icon(
-                          Icons.settings_outlined,
-                          size: 20,
-                          color: _darkHeading,
-                        ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
                   const SizedBox(height: 18),
 
                   // Availability toggle card
@@ -385,35 +418,13 @@ class ProfileScreen extends StatelessWidget {
                   const SizedBox(height: 20),
 
                   // Skills & certifications
-                  Row(
-                    children: [
-                      const Expanded(
-                        child: Text(
-                          'Skills & certifications',
-                          style: TextStyle(
-                            color: _darkHeading,
-                            fontSize: 16.5,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () => _openEditProfile(context),
-                        style: TextButton.styleFrom(
-                          foregroundColor: _primaryBlue,
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        child: const Text(
-                          'Edit',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ],
+                  const Text(
+                    'Skills & certifications',
+                    style: TextStyle(
+                      color: _darkHeading,
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                   const SizedBox(height: 10),
                   Container(
@@ -583,6 +594,7 @@ class ProfileScreen extends StatelessWidget {
               ),
             ),
           ],
+          ),
         ),
       ),
     );
