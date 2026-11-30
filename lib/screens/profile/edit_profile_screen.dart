@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -47,8 +48,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _emailController = TextEditingController(
       text: user['email']?.toString() ?? '',
     );
+    final rawContact =
+        (user['contact_number'] ?? user['phone'])?.toString().trim() ?? '';
+    final normalizedContact = rawContact.startsWith('+639')
+        ? '0${rawContact.substring(3)}'
+        : rawContact.replaceAll(RegExp(r'\D'), '');
+
     _contactController = TextEditingController(
-      text: (user['contact_number'] ?? user['phone'])?.toString() ?? '',
+      text: normalizedContact.length > 11
+          ? normalizedContact.substring(0, 11)
+          : normalizedContact,
     );
     _addressController = TextEditingController(
       text: (user['address_area'] ?? user['address'])?.toString() ?? '',
@@ -207,17 +216,21 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             const SizedBox(height: 6),
                             TextFormField(
                               controller: _contactController,
-                              keyboardType: TextInputType.phone,
+                              keyboardType: TextInputType.number,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                                LengthLimitingTextInputFormatter(11),
+                              ],
                               decoration: _inputDecoration(
-                                '09xxxxxxxxx or +639xxxxxxxxx',
+                                '09XXXXXXXXX (11 digits)',
                               ),
                               validator: (value) {
-                                if (value == null || value.trim().isEmpty) {
+                                final digits = value?.trim() ?? '';
+                                if (digits.isEmpty) {
                                   return 'Contact number is required.';
                                 }
-                                if (!RegExp(r'^(09\d{9}|\+639\d{9})$')
-                                    .hasMatch(value.trim())) {
-                                  return 'Enter a valid Philippine mobile number.';
+                                if (!RegExp(r'^09\d{9}$').hasMatch(digits)) {
+                                  return 'Enter a valid 11-digit mobile number starting with 09.';
                                 }
                                 return null;
                               },

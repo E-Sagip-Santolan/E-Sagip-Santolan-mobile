@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -7,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../data/auth_controller.dart';
 import '../../data/skills_repository.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/skeleton_loader.dart';
 import 'privacy_consent_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -29,6 +29,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   static const _totalSteps = 4;
 
   final _formKey = GlobalKey<FormState>();
+  final _emailFieldKey = GlobalKey<FormFieldState<String>>();
+  final _emailFocusNode = FocusNode();
   final _imagePicker = ImagePicker();
   int _currentStep = 0;
 
@@ -63,11 +65,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _showStepErrors = false;
 
   String? _skillsError;
+  String? _serverEmailError;
+  String? _serverBirthdateError;
 
   @override
   void initState() {
     super.initState();
+    _emailFocusNode.addListener(_onEmailFocusChanged);
     _loadSkills();
+  }
+
+  void _onEmailFocusChanged() {
+    if (!_emailFocusNode.hasFocus && _emailController.text.trim().isNotEmpty) {
+      _emailFieldKey.currentState?.validate();
+    }
   }
 
   Future<void> _loadSkills() async {
@@ -391,19 +402,40 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
   }
 
-  Future<void> _selectBirthDate() async {
+  DateTime _maxEligibleBirthDate() {
     final now = DateTime.now();
+    final targetYear = now.year - 18;
+    // Safely handle Feb 29 on non-leap years (DateTime clamps overflow to Mar 1 otherwise)
+    if (now.month == 2 && now.day == 29) {
+      final isLeap =
+          (targetYear % 4 == 0 && targetYear % 100 != 0) ||
+          targetYear % 400 == 0;
+      if (!isLeap) return DateTime(targetYear, 2, 28);
+    }
+    return DateTime(targetYear, now.month, now.day);
+  }
+
+  String _formatApiDate(DateTime date) {
+    final y = date.year.toString().padLeft(4, '0');
+    final m = date.month.toString().padLeft(2, '0');
+    final d = date.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
+  }
+
+  Future<void> _selectBirthDate() async {
+    final maxDate = _maxEligibleBirthDate();
 
     final selectedDate = await showDatePicker(
       context: context,
-      initialDate: _birthDate ?? DateTime(now.year - 18, now.month, now.day),
+      initialDate: _birthDate ?? maxDate,
       firstDate: DateTime(1940),
-      lastDate: DateTime(now.year - 18, now.month, now.day),
+      lastDate: maxDate,
     );
 
     if (selectedDate != null) {
       setState(() {
         _birthDate = selectedDate;
+        _serverBirthdateError = null;
       });
     }
   }
@@ -437,7 +469,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       'password_confirmation': _confirmPasswordController.text,
       'contact_number': _contactController.text.trim(),
       'address_area': _addressController.text.trim(),
-      'birthdate': _birthDate!.toIso8601String().split('T').first,
+      'birthdate': _formatApiDate(_birthDate!),
       'is_resident': _livesInBarangay,
       'availability': 'available',
       if (_trainingController.text.trim().isNotEmpty)
@@ -455,6 +487,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (!mounted) return;
 
     if (controller.error != null) {
+      final emailErrors = controller.fieldErrors['email'];
+      final birthdateErrors = controller.fieldErrors['birthdate'];
+
+      if (emailErrors != null && emailErrors.isNotEmpty) {
+        setState(() {
+          _serverEmailError = emailErrors.first;
+          _currentStep = 0;
+          _showStepErrors = true;
+        });
+      } else if (birthdateErrors != null && birthdateErrors.isNotEmpty) {
+        setState(() {
+          _serverBirthdateError = birthdateErrors.first;
+          _currentStep = 2;
+          _showStepErrors = true;
+        });
+      }
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(controller.error!)),
       );
@@ -477,6 +526,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   void dispose() {
+    _emailFocusNode.removeListener(_onEmailFocusChanged);
+    _emailFocusNode.dispose();
     _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
@@ -756,13 +807,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
             _fieldLabel('Email address'),
             const SizedBox(height: 6),
             TextFormField(
+              key: _emailFieldKey,
               controller: _emailController,
+              focusNode: _emailFocusNode,
               keyboardType: TextInputType.emailAddress,
+              onChanged: (_) {
+                if (_serverEmailError != null) {
+                  setState(() => _serverEmailError = null);
+                }
+              },
               decoration: _inputDecoration(
                 hint: 'Enter your email',
                 icon: Icons.mail_outline_rounded,
-              ),
+              ).copyWith(errorText: _serverEmailError),
               validator: (value) {
+                if (_serverEmailError != null) {
+                  return _serverEmailError;
+                }
                 if (value == null || value.trim().isEmpty) {
                   return 'Email is required.';
                 }
@@ -1340,17 +1401,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
             const SizedBox(height: 6),
             TextFormField(
               controller: _contactController,
-              keyboardType: TextInputType.phone,
+              keyboardType: TextInputType.number,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(11),
+              ],
               decoration: _inputDecoration(
-                hint: '09xxxxxxxxx or +639xxxxxxxxx',
+                hint: '09XXXXXXXXX (11 digits)',
               ),
               validator: (value) {
-                if (value == null || value.trim().isEmpty) {
+                final digits = value?.trim() ?? '';
+                if (digits.isEmpty) {
                   return 'Contact number is required.';
                 }
-                final phoneRegex = RegExp(r'^(09\d{9}|\+639\d{9})$');
-                if (!phoneRegex.hasMatch(value.trim())) {
-                  return 'Enter a valid Philippine mobile number.';
+                if (!RegExp(r'^09\d{9}$').hasMatch(digits)) {
+                  return 'Enter a valid 11-digit mobile number starting with 09.';
                 }
                 return null;
               },
@@ -1388,7 +1453,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   color: AppColors.background,
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color: _showStepErrors && _birthDate == null
+                    color: (_showStepErrors && _birthDate == null) ||
+                            _serverBirthdateError != null
                         ? AppColors.error
                         : AppColors.border,
                   ),
@@ -1417,7 +1483,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
               ),
             ),
-            if (_showStepErrors && _birthDate == null)
+            if (_serverBirthdateError != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  _serverBirthdateError!,
+                  style: const TextStyle(color: AppColors.error, fontSize: 11),
+                ),
+              )
+            else if (_showStepErrors && _birthDate == null)
               const Padding(
                 padding: EdgeInsets.only(top: 6),
                 child: Text(
@@ -1507,8 +1581,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
             if (_loadingSkills)
               const Padding(
-                padding: EdgeInsets.symmetric(vertical: 16),
-                child: Center(child: CircularProgressIndicator()),
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: SkillChipsSkeleton(),
               )
             else if (_skillsError != null)
               Column(

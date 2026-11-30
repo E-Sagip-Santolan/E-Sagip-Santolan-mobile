@@ -51,6 +51,16 @@ class ApiAuthRepository implements AuthRepository {
     }
 
     await _tokenStorage.saveToken(token);
+
+    try {
+      final fullUser = await me();
+      if (fullUser != null) {
+        return fullUser;
+      }
+    } catch (_) {
+      // Fall back to basic user payload returned by login/register if /me fails.
+    }
+
     return _extractUser(response);
   }
 

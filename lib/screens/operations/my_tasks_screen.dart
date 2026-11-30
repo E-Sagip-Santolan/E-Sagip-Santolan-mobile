@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../data/operations_controller.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/skeleton_loader.dart';
 import 'operation_detail_screen.dart';
 
 class MyTasksScreen extends StatefulWidget {
@@ -254,9 +255,8 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                   ),
 
                   if (controller.isLoading && controller.myTasks.isEmpty)
-                    const SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: Center(child: CircularProgressIndicator()),
+                    const SliverToBoxAdapter(
+                      child: MyTasksSkeleton(),
                     )
                   else if (controller.error != null &&
                       controller.myTasks.isEmpty)

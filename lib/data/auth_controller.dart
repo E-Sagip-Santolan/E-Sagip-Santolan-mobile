@@ -28,11 +28,13 @@ class AuthController extends ChangeNotifier {
   Map<String, dynamic>? _user;
   bool _loading = false;
   String? _error;
+  Map<String, List<String>> _fieldErrors = const {};
   bool _isWakingServer = false;
 
   Map<String, dynamic>? get user => _user;
   bool get loading => _loading;
   String? get error => _error;
+  Map<String, List<String>> get fieldErrors => _fieldErrors;
   bool get isWakingServer => _isWakingServer;
   bool get isLoggedIn => _user != null;
 
@@ -86,6 +88,7 @@ class AuthController extends ChangeNotifier {
 
   void clearError() {
     _error = null;
+    _fieldErrors = const {};
     notifyListeners();
   }
 
@@ -107,6 +110,7 @@ class AuthController extends ChangeNotifier {
     _loading = true;
     _isWakingServer = false;
     _error = null;
+    _fieldErrors = const {};
     notifyListeners();
 
     final wakeUpTimer = Timer(
@@ -123,6 +127,7 @@ class AuthController extends ChangeNotifier {
       await action();
     } catch (e) {
       if (e is ApiException) {
+        _fieldErrors = e.fieldErrors;
         if (e.statusCode == 401 && treat401AsSessionExpired) {
           _user = null;
           _error = silentOn401

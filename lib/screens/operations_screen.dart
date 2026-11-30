@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../data/operations_controller.dart';
 import '../theme/app_colors.dart';
+import '../widgets/skeleton_loader.dart';
 import 'operations/operation_detail_screen.dart';
 
 class OperationsScreen extends StatefulWidget {
@@ -417,27 +418,28 @@ class _OperationsScreenState extends State<OperationsScreen> {
 
                   // Body states
                   if (controller.isLoading && controller.operations.isEmpty)
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const CircularProgressIndicator(),
-                            if (controller.isWakingServer)
-                              const Padding(
-                                padding: EdgeInsets.only(top: 12),
-                                child: Text(
-                                  'Waking the server, this can take up to a minute.',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: AppColors.secondaryText,
-                                    fontSize: 12,
-                                  ),
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(20, 6, 20, 24),
+                      sliver: SliverList(
+                        delegate: SliverChildListDelegate([
+                          if (controller.isWakingServer)
+                            const Padding(
+                              padding: EdgeInsets.only(bottom: 12),
+                              child: Text(
+                                'Waking the server, this can take up to a minute.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: AppColors.secondaryText,
+                                  fontSize: 12,
                                 ),
                               ),
-                          ],
-                        ),
+                            ),
+                          const OperationCardSkeleton(),
+                          const SizedBox(height: 14),
+                          const OperationCardSkeleton(),
+                          const SizedBox(height: 14),
+                          const OperationCardSkeleton(),
+                        ]),
                       ),
                     )
                   else if (controller.error != null &&

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../data/auth_controller.dart';
 import '../data/operations_controller.dart';
 import '../theme/app_colors.dart';
+import '../widgets/skeleton_loader.dart';
 import 'operations/operation_detail_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -151,10 +152,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 12),
 
                   if (opsController.isLoading && featuredOperation == null)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 32),
-                      child: Center(child: CircularProgressIndicator()),
-                    )
+                    const FeaturedOperationSkeleton()
                   else if (featuredOperation != null)
                     _buildFeaturedOperationCard(context, featuredOperation)
                   else
@@ -262,7 +260,44 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(height: 10),
 
-                  if (recentTasks.isEmpty)
+                  if (opsController.isLoading && recentTasks.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: const Row(
+                        children: [
+                          SkeletonBox(
+                            width: 40,
+                            height: 40,
+                            shape: BoxShape.circle,
+                          ),
+                          SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                SkeletonBox(
+                                  width: 160,
+                                  height: 14,
+                                  borderRadius: 6,
+                                ),
+                                SizedBox(height: 6),
+                                SkeletonBox(
+                                  width: 120,
+                                  height: 11,
+                                  borderRadius: 6,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else if (recentTasks.isEmpty)
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(16),
