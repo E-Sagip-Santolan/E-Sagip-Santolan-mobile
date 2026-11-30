@@ -117,7 +117,7 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             _buildHeader(firstName, initials),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 92),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

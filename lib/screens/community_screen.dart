@@ -194,7 +194,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
 
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 92),
                 child: switch (_selectedTab) {
                   0 => _buildAdvisoriesTab(),
                   1 => _buildGuidesTab(),

@@ -104,11 +104,11 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Flood Relief Distribution'), findsOneWidget);
-        expect(find.text('Not checked in'), findsOneWidget);
-        expect(find.text('Check in'), findsOneWidget);
+        expect(find.text('NOT CHECKED IN'), findsOneWidget);
+        expect(find.text('Enter 6-digit Check-In Code'), findsOneWidget);
 
         // Open CheckInScreen
-        await tester.tap(find.text('Check in'));
+        await tester.tap(find.text('Enter 6-digit Check-In Code'));
         await tester.pumpAndSettle();
         expect(find.text('Check in for duty'), findsOneWidget);
 
@@ -125,21 +125,21 @@ void main() {
         await tester.tap(find.text('Confirm check-in'));
         await tester.pumpAndSettle();
 
-        expect(find.text('Waiting for confirmation'), findsOneWidget);
-        expect(find.text('Check out'), findsOneWidget);
+        expect(find.text('WAITING FOR CONFIRMATION'), findsOneWidget);
+        expect(find.text('Check Out Now'), findsOneWidget);
 
-        // Tap Check out
-        await tester.tap(find.text('Check out'));
+        // Tap Check Out Now
+        await tester.tap(find.text('Check Out Now'));
         await tester.pumpAndSettle();
-        expect(find.text('Check out'), findsNothing);
-        expect(find.text('Waiting for confirmation'), findsOneWidget);
+        expect(find.text('Check Out Now'), findsNothing);
+        expect(find.text('WAITING FOR CONFIRMATION'), findsOneWidget);
 
-        // Open History from AppBar
+        // Open History from Header
         await tester.tap(find.text('History'));
         await tester.pumpAndSettle();
 
-        expect(find.text('Participation history'), findsOneWidget);
-        expect(find.text('7.5 hours'), findsOneWidget);
+        expect(find.text('Participation History'), findsOneWidget);
+        expect(find.text('7.50 hrs'), findsOneWidget);
         expect(find.text('Flood Relief Distribution'), findsOneWidget);
         expect(find.text('Evacuation Center Support'), findsOneWidget);
       },
