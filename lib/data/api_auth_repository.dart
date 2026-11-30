@@ -168,4 +168,26 @@ class ApiAuthRepository implements AuthRepository {
 
     return _extractUser(response);
   }
+
+  @override
+  Future<String?> checkEmailAvailability(String email) async {
+    try {
+      await _apiClient.post(
+        'register',
+        body: {'email': email.trim()},
+        requiresAuth: false,
+      );
+      return null;
+    } on ApiException catch (e) {
+      if (e.statusCode == 422) {
+        final emailErrors = e.fieldErrors['email'];
+        if (emailErrors != null && emailErrors.isNotEmpty) {
+          return emailErrors.first.trim();
+        }
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
 }

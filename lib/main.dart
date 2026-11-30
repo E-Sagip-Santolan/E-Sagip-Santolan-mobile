@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'data/attendance_controller.dart';
 import 'data/auth_controller.dart';
 import 'data/operations_controller.dart';
 import 'data/repositories.dart';
@@ -16,6 +17,9 @@ void main() {
         ),
         ChangeNotifierProvider(
           create: (_) => OperationsController(operationsRepository),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => AttendanceController(attendanceRepository),
         ),
       ],
       child: const ESagipApp(),

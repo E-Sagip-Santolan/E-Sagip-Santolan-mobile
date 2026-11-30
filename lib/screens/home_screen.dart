@@ -1,10 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../data/attendance_controller.dart';
 import '../data/auth_controller.dart';
 import '../data/operations_controller.dart';
 import '../theme/app_colors.dart';
 import '../widgets/skeleton_loader.dart';
+import 'attendance/attendance_screen.dart';
+import 'attendance/participation_history_screen.dart';
 import 'operations/operation_detail_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -31,11 +34,15 @@ class _HomeScreenState extends State<HomeScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final opsController = context.read<OperationsController>();
+      final attendanceController = context.read<AttendanceController>();
       if (opsController.operations.isEmpty) {
         opsController.loadOperations();
       }
       if (opsController.myTasks.isEmpty) {
         opsController.loadMyTasks();
+      }
+      if (attendanceController.records.isEmpty) {
+        attendanceController.loadHistory();
       }
     });
   }
@@ -75,9 +82,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _refresh() async {
     final controller = context.read<OperationsController>();
+    final attendance = context.read<AttendanceController>();
     await Future.wait([
       controller.loadOperations(),
       controller.loadMyTasks(),
+      attendance.loadHistory(),
     ]);
   }
 
@@ -85,6 +94,10 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final authController = context.watch<AuthController>();
     final opsController = context.watch<OperationsController>();
+    final attendanceController = context.watch<AttendanceController>();
+    final confirmedCount = attendanceController.records
+        .where((r) => r['status'] == 'confirmed')
+        .length;
     final user = authController.user ?? {};
     final fullName = user['name']?.toString() ?? 'Volunteer';
     final firstName = _firstName(fullName);
@@ -185,12 +198,19 @@ class _HomeScreenState extends State<HomeScreen> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: _buildQuickAction(
-                          icon: Icons.checklist_rounded,
-                          label: 'My\ntasks',
+                          icon: Icons.vpn_key_outlined,
+                          label: 'Enter\nduty code',
                           bg: const Color(0xFFFFF7ED),
                           border: const Color(0xFFFDBA74),
                           iconColor: const Color(0xFFEA580C),
-                          onTap: () => widget.onNavigateToTab?.call(2),
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const AttendanceScreen(),
+                              ),
+                            );
+                          },
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -207,12 +227,20 @@ class _HomeScreenState extends State<HomeScreen> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: _buildQuickAction(
-                          icon: Icons.person_outline_rounded,
-                          label: 'My\nprofile',
+                          icon: Icons.history_rounded,
+                          label: 'My volunteer\nhistory',
                           bg: const Color(0xFFF5F3FF),
                           border: const Color(0xFFC4B5FD),
                           iconColor: const Color(0xFF7C3AED),
-                          onTap: () => widget.onNavigateToTab?.call(4),
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    const ParticipationHistoryScreen(),
+                              ),
+                            );
+                          },
                         ),
                       ),
                     ],
@@ -221,8 +249,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
                   // Impact / Summary card
                   _buildImpactCard(
-                    activeTasks: opsController.myTasks.length,
-                    openOperations: opsController.operations.length,
+                    totalHours: attendanceController.totalHours,
+                    confirmedOperations: confirmedCount,
                     availability: availability,
                   ),
                   const SizedBox(height: 24),
@@ -241,7 +269,15 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                       TextButton(
-                        onPressed: () => widget.onNavigateToTab?.call(2),
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  const ParticipationHistoryScreen(),
+                            ),
+                          );
+                        },
                         style: TextButton.styleFrom(
                           foregroundColor: _primaryBlue,
                           padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -249,7 +285,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         ),
                         child: const Text(
-                          'View tasks',
+                          'View history',
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
@@ -770,8 +806,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildImpactCard({
-    required int activeTasks,
-    required int openOperations,
+    required double totalHours,
+    required int confirmedOperations,
     required String availability,
   }) {
     return Container(
@@ -806,7 +842,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  '$activeTasks active ${activeTasks == 1 ? 'task' : 'tasks'}',
+                  '${totalHours.toStringAsFixed(1)} hours',
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 24,
@@ -815,7 +851,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '$openOperations open operations in Santolan',
+                  '$confirmedOperations ${confirmedOperations == 1 ? 'operation' : 'operations'} completed',
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: 0.78),
                     fontSize: 12,

@@ -86,6 +86,10 @@ class AuthController extends ChangeNotifier {
     });
   }
 
+  Future<String?> checkEmailAvailability(String email) {
+    return authRepository.checkEmailAvailability(email);
+  }
+
   void clearError() {
     _error = null;
     _fieldErrors = const {};

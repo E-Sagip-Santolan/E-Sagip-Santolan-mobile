@@ -1,10 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../data/attendance_controller.dart';
 import '../../data/auth_controller.dart';
 import '../../data/operations_controller.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/skeleton_loader.dart';
+import '../attendance/attendance_screen.dart';
+import '../attendance/participation_history_screen.dart';
 import '../auth/privacy_consent_screen.dart';
 import 'edit_profile_screen.dart';
 
@@ -43,6 +46,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _ensureFullProfileLoaded() async {
     final controller = context.read<AuthController>();
+    final attendance = context.read<AttendanceController>();
+    if (attendance.records.isEmpty && !attendance.isLoading) {
+      attendance.loadHistory();
+    }
     if (!_hasProfileDetails(controller.user) && !controller.loading) {
       setState(() => _isInitialProfileLoading = true);
       await controller.loadUser();
@@ -53,7 +60,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _refreshProfile() async {
-    await context.read<AuthController>().loadUser();
+    await Future.wait([
+      context.read<AuthController>().loadUser(),
+      context.read<AttendanceController>().loadHistory(),
+    ]);
   }
 
   String _initials(String fullName) {
@@ -104,8 +114,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final authController = context.watch<AuthController>();
-    final opsController = context.watch<OperationsController>();
+    final attendanceController = context.watch<AttendanceController>();
     final user = authController.user ?? {};
+    final confirmedOpsCount = attendanceController.records
+        .where((r) => r['status'] == 'confirmed')
+        .length;
 
     final name = user['name']?.toString() ?? 'Volunteer';
     final email = user['email']?.toString() ?? '';
@@ -367,7 +380,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           child: Column(
                             children: [
                               Text(
-                                '${opsController.myTasks.length}',
+                                attendanceController.totalHours
+                                    .toStringAsFixed(1),
                                 style: const TextStyle(
                                   color: _darkHeading,
                                   fontSize: 22,
@@ -376,7 +390,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               ),
                               const SizedBox(height: 3),
                               const Text(
-                                'Active tasks',
+                                'Total hours',
                                 style: TextStyle(
                                   color: AppColors.secondaryText,
                                   fontSize: 11.5,
@@ -394,7 +408,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           child: Column(
                             children: [
                               Text(
-                                '${skills.length}',
+                                '$confirmedOpsCount',
                                 style: const TextStyle(
                                   color: _darkHeading,
                                   fontSize: 22,
@@ -403,7 +417,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               ),
                               const SizedBox(height: 3),
                               const Text(
-                                'Skills listed',
+                                'Operations',
                                 style: TextStyle(
                                   color: AppColors.secondaryText,
                                   fontSize: 11.5,
@@ -540,6 +554,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     child: Column(
                       children: [
                         _menuTile(
+                          icon: Icons.history_rounded,
+                          label: 'Participation history',
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    const ParticipationHistoryScreen(),
+                              ),
+                            );
+                          },
+                        ),
+                        const Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.border),
+                        _menuTile(
+                          icon: Icons.how_to_reg_outlined,
+                          label: 'Attendance',
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const AttendanceScreen(),
+                              ),
+                            );
+                          },
+                        ),
+                        const Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.border),
+                        _menuTile(
                           icon: Icons.account_circle_outlined,
                           label: 'Personal Information',
                           onTap: () => _openEditProfile(context),
@@ -578,6 +619,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ? null
                           : () async {
                               context.read<OperationsController>().reset();
+                              context.read<AttendanceController>().reset();
                               await context.read<AuthController>().logout();
                             },
                       icon: const Icon(Icons.logout_rounded, size: 19),
