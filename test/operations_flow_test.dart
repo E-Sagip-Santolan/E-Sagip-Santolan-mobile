@@ -192,10 +192,10 @@ void main() {
         // Cancel directly from My Tasks
         await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Yes, Cancel Signup'));
+        await tester.tap(find.text('Yes, cancel sign-up'));
         await tester.pumpAndSettle();
 
-        expect(find.text('No tasks yet'), findsOneWidget);
+        expect(find.text('No active duty'), findsOneWidget);
         expect(controller.myTasks, isEmpty);
         expect(controller.operations.first['remaining_slots'], 8);
       },

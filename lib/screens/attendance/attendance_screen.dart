@@ -1,9 +1,11 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/attendance_controller.dart';
 import '../../data/operations_controller.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/chatbot_fab.dart';
 import '../../widgets/skeleton_loader.dart';
 import '../operations/operation_detail_screen.dart';
 import 'check_in_screen.dart';
@@ -18,8 +20,6 @@ class AttendanceScreen extends StatefulWidget {
 
 class _AttendanceScreenState extends State<AttendanceScreen> {
   static const _primaryBlue = Color(0xFF2563EB);
-  static const _buttonBlue = Color(0xFF3B82F6);
-  static const _checkOutGreen = Color(0xFF22C55E);
   static const _darkHeading = Color(0xFF0F172A);
   static const _mutedIcon = Color(0xFF94A3B8);
 
@@ -56,14 +56,18 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         .formatTimeOfDay(TimeOfDay.fromDateTime(dt.toLocal()));
   }
 
-  Future<void> _openCheckIn(Map<String, dynamic> operation) async {
+  Future<void> _openCheckIn({
+    required int operationId,
+    required String title,
+    String? location,
+  }) async {
     final checkedIn = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
         builder: (_) => CheckInScreen(
-          operationId: operation['id'] as int,
-          operationTitle: operation['title']?.toString(),
-          location: operation['location']?.toString(),
+          operationId: operationId,
+          operationTitle: title,
+          location: location,
         ),
       ),
     );
@@ -72,10 +76,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     }
   }
 
-  Future<void> _handleCheckOut(Map<String, dynamic> operation) async {
+  Future<void> _handleCheckOut(int operationId) async {
     final controller = context.read<AttendanceController>();
     final ops = context.read<OperationsController>();
-    final success = await controller.checkOut(operation['id'] as int);
+    final success = await controller.checkOut(operationId);
     if (!mounted) return;
 
     if (success) {
@@ -94,382 +98,692 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final opsController = context.watch<OperationsController>();
-    final attendanceController = context.watch<AttendanceController>();
-
-    final startedOperations = opsController.myTasks.where((op) {
-      final id = op['id'] as int;
-      return _hasStarted(op) ||
-          attendanceController.recordForOperation(id) != null;
-    }).toList();
-
-    final isLoading =
-        (opsController.isLoading && opsController.myTasks.isEmpty) ||
-            (attendanceController.isLoading &&
-                attendanceController.records.isEmpty &&
-                startedOperations.isEmpty);
-    final error = opsController.error ?? attendanceController.error;
-
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
+  void _showCoordinatorContact() {
+    showDialog<void>(
+      context: context,
+      builder: (context) => Dialog(
         backgroundColor: AppColors.surface,
-        surfaceTintColor: Colors.transparent,
-        title: const Text(
-          'Attendance',
-          style: TextStyle(
-            color: _darkHeading,
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        actions: [
-          TextButton.icon(
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const ParticipationHistoryScreen(),
-                ),
-              );
-            },
-            style: TextButton.styleFrom(foregroundColor: _primaryBlue),
-            icon: const Icon(Icons.history_rounded, size: 18),
-            label: const Text(
-              'History',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
-            ),
-          ),
-          const SizedBox(width: 6),
-        ],
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1, color: AppColors.border),
-        ),
-      ),
-      body: RefreshIndicator(
-        onRefresh: _loadAll,
-        child: isLoading
-            ? const SingleChildScrollView(
-                physics: AlwaysScrollableScrollPhysics(),
-                child: MyTasksSkeleton(),
-              )
-            : (error != null && startedOperations.isEmpty)
-                ? ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.all(24),
-                    children: [
-                      const SizedBox(height: 80),
-                      const Icon(
-                        Icons.cloud_off_rounded,
-                        size: 44,
-                        color: _mutedIcon,
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        error,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: AppColors.secondaryText,
-                          fontSize: 13.5,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Center(
-                        child: FilledButton(
-                          onPressed: _loadAll,
-                          child: const Text('Retry'),
-                        ),
-                      ),
-                    ],
-                  )
-                : startedOperations.isEmpty
-                    ? ListView(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.all(28),
-                        children: [
-                          const SizedBox(height: 80),
-                          Center(
-                            child: Container(
-                              width: 64,
-                              height: 64,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFEFF6FF),
-                                borderRadius: BorderRadius.circular(18),
-                              ),
-                              child: const Icon(
-                                Icons.how_to_reg_outlined,
-                                size: 32,
-                                color: _primaryBlue,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          const Text(
-                            'No active attendance right now',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: _darkHeading,
-                              fontSize: 17,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          const Text(
-                            'Joined operations appear here once they start so you can check in and check out.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: AppColors.secondaryText,
-                              fontSize: 12.5,
-                              height: 1.45,
-                            ),
-                          ),
-                          const SizedBox(height: 18),
-                          Center(
-                            child: OutlinedButton.icon(
-                              onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) =>
-                                        const ParticipationHistoryScreen(),
-                                  ),
-                                );
-                              },
-                              icon: const Icon(Icons.history_rounded, size: 18),
-                              label: const Text('View Participation History'),
-                            ),
-                          ),
-                        ],
-                      )
-                    : ListView.separated(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
-                        itemCount: startedOperations.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 14),
-                        itemBuilder: (context, index) {
-                          final op = startedOperations[index];
-                          final record = attendanceController
-                              .recordForOperation(op['id'] as int);
-                          return _buildAttendanceCard(
-                            context,
-                            op,
-                            record,
-                            attendanceController.isSubmitting,
-                          );
-                        },
-                      ),
-      ),
-    );
-  }
-
-  Widget _buildAttendanceCard(
-    BuildContext context,
-    Map<String, dynamic> operation,
-    Map<String, dynamic>? record,
-    bool isSubmitting,
-  ) {
-    final status = record?['status']?.toString();
-    final checkinAt = record?['checkin_at']?.toString();
-    final checkoutAt = record?['checkout_at']?.toString();
-    final hours = (record?['hours'] as num?)?.toDouble() ?? 0.0;
-    final statusLabel = AttendanceController.statusLabel(record);
-
-    final (badgeBg, badgeFg) = switch (status) {
-      'confirmed' => (const Color(0xFFDCFCE7), const Color(0xFF15803D)),
-      'pending' => (const Color(0xFFFEF3C7), const Color(0xFFB45309)),
-      'rejected' => (const Color(0xFFFEE2E2), const Color(0xFFDC2626)),
-      'absent' => (const Color(0xFFF1F5F9), const Color(0xFF475569)),
-      _ => (const Color(0xFFDBEAFE), const Color(0xFF1D4ED8)),
-    };
-
-    final canCheckIn = record == null &&
-        operation['display_status']?.toString() != 'cancelled' &&
-        operation['display_status']?.toString() != 'completed';
-    final canCheckOut = checkinAt != null &&
-        checkoutAt == null &&
-        operation['display_status']?.toString() != 'cancelled';
-
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => OperationDetailScreen(
-                operationId: operation['id'] as int,
-              ),
-            ),
-          );
-        },
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         child: Padding(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.all(22),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: badgeBg,
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                    child: Text(
-                      statusLabel,
-                      style: TextStyle(
-                        color: badgeFg,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  const Spacer(),
-                  if (status == 'confirmed')
-                    Text(
-                      '${hours.toStringAsFixed(1)}h',
-                      style: const TextStyle(
-                        color: _primaryBlue,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                operation['title']?.toString() ?? '',
-                style: const TextStyle(
+              const Text(
+                'Contact Coordinator',
+                textAlign: TextAlign.center,
+                style: TextStyle(
                   color: _darkHeading,
-                  fontSize: 17,
+                  fontSize: 18,
                   fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 6),
-              Row(
-                children: [
-                  const Icon(
-                    Icons.location_on_outlined,
-                    size: 15,
-                    color: _mutedIcon,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      operation['location']?.toString() ?? '',
-                      style: const TextStyle(
-                        color: AppColors.secondaryText,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                ],
+              const Text(
+                'Reach out to Barangay Santolan BDRRMC if you have questions about your attendance record.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: AppColors.secondaryText,
+                  fontSize: 12,
+                  height: 1.4,
+                ),
               ),
-              if (checkinAt != null) ...[
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          checkoutAt == null
-                              ? 'Checked in at ${_formatTime(context, checkinAt)}'
-                              : 'In: ${_formatTime(context, checkinAt)}  ·  Out: ${_formatTime(context, checkoutAt)}',
-                          style: const TextStyle(
-                            color: _darkHeading,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
+              const SizedBox(height: 16),
+              ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: const BorderSide(color: AppColors.border),
+                ),
+                leading: const Icon(Icons.call_outlined, color: _primaryBlue),
+                title: const Text(
+                  'BDRRMC Operations',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                ),
+                subtitle: const Text('0917 123 4567 · (02) 8645-1098'),
+                onTap: () {
+                  Clipboard.setData(const ClipboardData(text: '0917 123 4567'));
+                  Navigator.pop(context);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Coordinator number copied: 0917 123 4567'),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 14),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: _primaryBlue,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
                   ),
                 ),
-              ],
-              if (canCheckIn || canCheckOut) ...[
-                const SizedBox(height: 14),
-                SizedBox(
-                  width: double.infinity,
-                  height: 44,
-                  child: canCheckIn
-                      ? FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: _buttonBlue,
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                          onPressed:
-                              isSubmitting ? null : () => _openCheckIn(operation),
-                          icon: const Icon(Icons.vpn_key_outlined, size: 18),
-                          label: const Text(
-                            'Check in',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        )
-                      : FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: _checkOutGreen,
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                          onPressed: isSubmitting
-                              ? null
-                              : () => _handleCheckOut(operation),
-                          icon: isSubmitting
-                              ? const SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : const Icon(Icons.access_time_rounded, size: 18),
-                          label: const Text(
-                            'Check out',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                ),
-              ],
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Close'),
+              ),
             ],
           ),
         ),
       ),
     );
   }
+
+  /// Combines started active tasks (`myTasks`) and attendance records (`records`)
+  /// so all 4 Phase 4 Figma status card states render cleanly without duplicates.
+  List<_AttendanceItem> _buildItems(
+    List<Map<String, dynamic>> myTasks,
+    AttendanceController attendance,
+  ) {
+    final items = <_AttendanceItem>[];
+    final seenOpIds = <int>{};
+
+    for (final op in myTasks) {
+      final opId = op['id'] as int;
+      final record = attendance.recordForOperation(opId);
+      if (_hasStarted(op) || record != null) {
+        seenOpIds.add(opId);
+        items.add(_AttendanceItem(
+          operationId: opId,
+          title: op['title']?.toString() ?? 'Operation #$opId',
+          location: op['location']?.toString(),
+          startsAt: op['starts_at']?.toString(),
+          displayStatus: op['display_status']?.toString() ?? 'ongoing',
+          record: record,
+          fromActiveTasks: true,
+        ));
+      }
+    }
+
+    for (final record in attendance.records) {
+      final rawId = record['operation_id'];
+      final opId = rawId is int ? rawId : int.tryParse(rawId?.toString() ?? '');
+      if (opId == null || seenOpIds.contains(opId)) continue;
+      seenOpIds.add(opId);
+      items.add(_AttendanceItem(
+        operationId: opId,
+        title: record['operation_title']?.toString() ?? 'Operation #$opId',
+        location: null,
+        startsAt: record['operation_starts_at']?.toString(),
+        displayStatus: 'completed',
+        record: record,
+        fromActiveTasks: false,
+      ));
+    }
+
+    return items;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final opsController = context.watch<OperationsController>();
+    final attendanceController = context.watch<AttendanceController>();
+
+    final items = _buildItems(opsController.myTasks, attendanceController);
+
+    final isLoading =
+        (opsController.isLoading && opsController.myTasks.isEmpty) ||
+            (attendanceController.isLoading &&
+                attendanceController.records.isEmpty &&
+                items.isEmpty);
+    final error = opsController.error ?? attendanceController.error;
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        child: Stack(
+          children: [
+            RefreshIndicator(
+              onRefresh: _loadAll,
+              child: CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  // Figma 464:95 Header
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              if (Navigator.canPop(context))
+                                InkWell(
+                                  borderRadius: BorderRadius.circular(8),
+                                  onTap: () => Navigator.pop(context),
+                                  child: const Padding(
+                                    padding: EdgeInsets.only(
+                                      right: 10,
+                                      top: 4,
+                                      bottom: 4,
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.arrow_back,
+                                          size: 16,
+                                          color: AppColors.secondaryText,
+                                        ),
+                                        SizedBox(width: 4),
+                                        Text(
+                                          'Back',
+                                          style: TextStyle(
+                                            color: AppColors.secondaryText,
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              const Spacer(),
+                              TextButton.icon(
+                                onPressed: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          const ParticipationHistoryScreen(),
+                                    ),
+                                  );
+                                },
+                                style: TextButton.styleFrom(
+                                  foregroundColor: _primaryBlue,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
+                                  minimumSize: Size.zero,
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                ),
+                                icon: const Icon(
+                                  Icons.history_rounded,
+                                  size: 17,
+                                ),
+                                label: const Text(
+                                  'History',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            'ATTENDANCE TAB',
+                            style: TextStyle(
+                              color: _primaryBlue,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1.0,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'Attendance Status',
+                            style: TextStyle(
+                              color: _darkHeading,
+                              fontSize: 24,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'Volunteer attendance status for active & past operations.',
+                            style: TextStyle(
+                              color: AppColors.secondaryText,
+                              fontSize: 12.5,
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  if (isLoading)
+                    const SliverToBoxAdapter(
+                      child: MyTasksSkeleton(),
+                    )
+                  else if (error != null && items.isEmpty)
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.cloud_off_rounded,
+                                size: 44,
+                                color: _mutedIcon,
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                error,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: AppColors.secondaryText,
+                                  fontSize: 13.5,
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              FilledButton(
+                                onPressed: _loadAll,
+                                child: const Text('Retry'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    )
+                  else if (items.isEmpty)
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(28),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 64,
+                                height: 64,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFEFF6FF),
+                                  borderRadius: BorderRadius.circular(18),
+                                ),
+                                child: const Icon(
+                                  Icons.how_to_reg_outlined,
+                                  size: 32,
+                                  color: _primaryBlue,
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              const Text(
+                                'No active attendance right now',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: _darkHeading,
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              const Text(
+                                'Joined operations appear here once they start so you can check in and check out.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: AppColors.secondaryText,
+                                  fontSize: 12.5,
+                                  height: 1.45,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 92),
+                      sliver: SliverList.separated(
+                        itemCount: items.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 14),
+                        itemBuilder: (context, index) => _buildStatusCard(
+                          context,
+                          items[index],
+                          attendanceController.isSubmitting,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const Positioned(
+              right: 16,
+              bottom: 16,
+              child: ChatbotFab(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStatusCard(
+    BuildContext context,
+    _AttendanceItem item,
+    bool isSubmitting,
+  ) {
+    final record = item.record;
+    final status = record?['status']?.toString();
+    final checkinAt = record?['checkin_at']?.toString();
+    final checkoutAt = record?['checkout_at']?.toString();
+    final hours = (record?['hours'] as num?)?.toDouble() ?? 0.0;
+
+    final String pillText;
+    final Color pillBg;
+    final Color pillFg;
+    final String primaryMeta;
+    final String helperText;
+    final Widget actionButton;
+
+    if (record == null) {
+      // State 1: NOT CHECKED IN (Figma 464:95 Card 1)
+      pillText = 'NOT CHECKED IN';
+      pillBg = const Color(0xFFEFF6FF);
+      pillFg = _primaryBlue;
+      final locPrefix =
+          (item.location != null && item.location!.isNotEmpty)
+              ? '${item.location} · '
+              : '';
+      primaryMeta = '${locPrefix}Started ${_formatTime(context, item.startsAt)}';
+      helperText =
+          'Check-in is open · Ask your coordinator for the 6-digit duty code';
+      actionButton = SizedBox(
+        width: double.infinity,
+        height: 46,
+        child: FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: _primaryBlue,
+            foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+          onPressed: isSubmitting
+              ? null
+              : () => _openCheckIn(
+                    operationId: item.operationId,
+                    title: item.title,
+                    location: item.location,
+                  ),
+          child: const Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                'Enter 6-digit Check-In Code',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+              ),
+              SizedBox(width: 6),
+              Icon(Icons.arrow_forward, size: 16),
+            ],
+          ),
+        ),
+      );
+    } else if (status == 'pending') {
+      // State 2: WAITING FOR CONFIRMATION (Figma 464:95 Card 2)
+      pillText = 'WAITING FOR CONFIRMATION';
+      pillBg = const Color(0xFFFEF3C7);
+      pillFg = const Color(0xFFB45309);
+      final canCheckOut =
+          checkinAt != null && checkoutAt == null && item.displayStatus != 'cancelled';
+      primaryMeta = checkoutAt == null
+          ? 'Checked in at ${_formatTime(context, checkinAt)} · Pending admin review'
+          : '${_formatTime(context, checkinAt)} – ${_formatTime(context, checkoutAt)} · Pending admin review';
+      helperText = canCheckOut
+          ? 'Tap Check Out when your shift ends. Hours count once confirmed.'
+          : 'Your check-out is recorded. Hours count once confirmed by BDRRMC.';
+      actionButton = canCheckOut
+          ? SizedBox(
+              width: double.infinity,
+              height: 46,
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFFEF2F2),
+                  foregroundColor: const Color(0xFFDC2626),
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                onPressed: isSubmitting
+                    ? null
+                    : () => _handleCheckOut(item.operationId),
+                child: isSubmitting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Color(0xFFDC2626),
+                        ),
+                      )
+                    : const Text(
+                        'Check Out Now',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+              ),
+            )
+          : SizedBox(
+              width: double.infinity,
+              height: 46,
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFF1F5F9),
+                  foregroundColor: const Color(0xFF334155),
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const ParticipationHistoryScreen(),
+                    ),
+                  );
+                },
+                child: const Text(
+                  'View in Participation History',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                ),
+              ),
+            );
+    } else if (status == 'confirmed') {
+      // State 3: CONFIRMED · X.XX HRS (Figma 464:95 Card 3)
+      pillText = 'CONFIRMED · ${hours.toStringAsFixed(2)} HRS';
+      pillBg = const Color(0xFFDCFCE7);
+      pillFg = const Color(0xFF15803D);
+      final timeSpan = (checkinAt != null && checkoutAt != null)
+          ? '${_formatTime(context, checkinAt)} – ${_formatTime(context, checkoutAt)} · '
+          : '';
+      primaryMeta = '${timeSpan}Confirmed by BDRRMC Admin';
+      helperText =
+          '${hours.toStringAsFixed(2)} volunteer hours added to your Participation History.';
+      actionButton = SizedBox(
+        width: double.infinity,
+        height: 46,
+        child: FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: const Color(0xFFF1F5F9),
+            foregroundColor: const Color(0xFF334155),
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+          onPressed: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const ParticipationHistoryScreen(),
+              ),
+            );
+          },
+          child: const Text(
+            'View in Participation History',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+          ),
+        ),
+      );
+    } else if (status == 'rejected') {
+      // State 4: REJECTED · 0.00 HRS (Figma 464:95 Card 4)
+      pillText = 'REJECTED · 0.00 HRS';
+      pillBg = const Color(0xFFFEE2E2);
+      pillFg = const Color(0xFFDC2626);
+      final timeSpan = (checkinAt != null && checkoutAt != null)
+          ? 'Checked in ${_formatTime(context, checkinAt)} – ${_formatTime(context, checkoutAt)} · '
+          : '';
+      primaryMeta = '${timeSpan}Rejected';
+      helperText =
+          'Rejected records do not add volunteer hours. Contact BDRRMC if needed.';
+      actionButton = SizedBox(
+        width: double.infinity,
+        height: 46,
+        child: FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: const Color(0xFFF1F5F9),
+            foregroundColor: const Color(0xFF64748B),
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+          onPressed: _showCoordinatorContact,
+          child: const Text(
+            'Contact Coordinator',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+          ),
+        ),
+      );
+    } else {
+      // Absent fallback
+      pillText = 'ABSENT · 0.00 HRS';
+      pillBg = const Color(0xFFF1F5F9);
+      pillFg = const Color(0xFF475569);
+      primaryMeta = 'No check-in recorded';
+      helperText = 'Marked absent when operation completed.';
+      actionButton = SizedBox(
+        width: double.infinity,
+        height: 46,
+        child: FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: const Color(0xFFF1F5F9),
+            foregroundColor: const Color(0xFF64748B),
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+          onPressed: _showCoordinatorContact,
+          child: const Text(
+            'Contact Coordinator',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: item.fromActiveTasks
+            ? () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => OperationDetailScreen(
+                      operationId: item.operationId,
+                    ),
+                  ),
+                );
+              }
+            : null,
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: pillBg,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Text(
+                  pillText,
+                  style: TextStyle(
+                    color: pillFg,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                item.title,
+                style: const TextStyle(
+                  color: _darkHeading,
+                  fontSize: 17.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                primaryMeta,
+                style: const TextStyle(
+                  color: Color(0xFF334155),
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                helperText,
+                style: const TextStyle(
+                  color: AppColors.secondaryText,
+                  fontSize: 12,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 14),
+              actionButton,
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AttendanceItem {
+  final int operationId;
+  final String title;
+  final String? location;
+  final String? startsAt;
+  final String displayStatus;
+  final Map<String, dynamic>? record;
+  final bool fromActiveTasks;
+
+  const _AttendanceItem({
+    required this.operationId,
+    required this.title,
+    required this.location,
+    required this.startsAt,
+    required this.displayStatus,
+    required this.record,
+    required this.fromActiveTasks,
+  });
 }

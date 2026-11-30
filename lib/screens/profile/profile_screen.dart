@@ -203,7 +203,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const ProfileSkeleton()
             else
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 92),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [

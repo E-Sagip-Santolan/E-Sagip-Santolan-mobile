@@ -40,6 +40,7 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
   ];
 
   bool _isCancelling = false;
+  bool _recentlyCancelled = false;
 
   AttendanceController? _maybeAttendance(
     BuildContext context, {
@@ -125,6 +126,7 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
     );
   }
 
+  /// Exact Figma Cancel Confirm modal (`1:3348`)
   Future<void> _confirmCancel(
     OperationsController controller,
     Map<String, dynamic> operation,
@@ -133,51 +135,96 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
       context: context,
       builder: (context) => Dialog(
         backgroundColor: AppColors.surface,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 22),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         child: Padding(
-          padding: const EdgeInsets.all(22),
+          padding: const EdgeInsets.fromLTRB(22, 24, 22, 18),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 52,
-                height: 52,
+                width: 54,
+                height: 54,
                 decoration: BoxDecoration(
                   color: const Color(0xFFFEE2E2),
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: const Icon(
-                  Icons.event_busy_outlined,
+                  Icons.warning_amber_rounded,
                   color: Color(0xFFDC2626),
-                  size: 26,
+                  size: 28,
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
               const Text(
-                'Cancel Duty Signup?',
+                'CANCEL PARTICIPATION',
                 style: TextStyle(
-                  color: _darkHeading,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
+                  color: Color(0xFFDC2626),
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.1,
                 ),
               ),
               const SizedBox(height: 8),
-              Text(
-                'Are you sure you want to cancel your signup for "${operation['title'] ?? 'this operation'}"?',
+              const Text(
+                'Cancel your sign-up?',
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
+                  color: _darkHeading,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'The coordinator will be notified and your volunteer slot will be reopened for the community.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
                   color: AppColors.secondaryText,
-                  fontSize: 12.5,
+                  fontSize: 12,
                   height: 1.45,
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEFCE8),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFFDE68A)),
+                ),
+                child: const Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.info_outline_rounded,
+                      size: 18,
+                      color: Color(0xFF92400E),
+                    ),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Please cancel as early as possible so another volunteer can take your place.',
+                        style: TextStyle(
+                          color: Color(0xFF92400E),
+                          fontSize: 11,
+                          height: 1.35,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
               SizedBox(
                 width: double.infinity,
-                height: 44,
+                height: 46,
                 child: FilledButton(
                   style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFFDC2626),
+                    backgroundColor: const Color(0xFFEF4444),
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
@@ -185,27 +232,25 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                   ),
                   onPressed: () => Navigator.pop(context, true),
                   child: const Text(
-                    'Yes, Cancel Signup',
-                    style: TextStyle(fontWeight: FontWeight.w700),
+                    'Yes, cancel sign-up',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ),
               const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                height: 42,
-                child: TextButton(
-                  style: TextButton.styleFrom(
-                    backgroundColor: const Color(0xFFF1F5F9),
-                    foregroundColor: const Color(0xFF475569),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  onPressed: () => Navigator.pop(context, false),
-                  child: const Text(
-                    'Keep Duty',
-                    style: TextStyle(fontWeight: FontWeight.w700),
+              TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.secondaryText,
+                ),
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text(
+                  'Keep my sign-up',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -220,7 +265,10 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
     setState(() => _isCancelling = true);
     final success = await controller.cancel(operation['id'] as int);
     if (!mounted) return;
-    setState(() => _isCancelling = false);
+    setState(() {
+      _isCancelling = false;
+      if (success) _recentlyCancelled = true;
+    });
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -273,106 +321,100 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                     child: Container(
                       color: AppColors.surface,
                       padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      child: Row(
                         children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Text(
-                                      'My Tasks',
-                                      style: TextStyle(
-                                        color: _darkHeading,
-                                        fontSize: 24,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      todayLabel,
-                                      style: const TextStyle(
-                                        color: AppColors.secondaryText,
-                                        fontSize: 12.5,
-                                      ),
-                                    ),
-                                  ],
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'My Tasks',
+                                  style: TextStyle(
+                                    color: _darkHeading,
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  todayLabel,
+                                  style: const TextStyle(
+                                    color: AppColors.secondaryText,
+                                    fontSize: 12.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (attendance != null) ...[
+                            OutlinedButton.icon(
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => const AttendanceScreen(),
+                                  ),
+                                );
+                              },
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: _primaryBlue,
+                                side: const BorderSide(
+                                  color: Color(0xFFBFDBFE),
+                                ),
+                                backgroundColor: const Color(0xFFEFF6FF),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 8,
+                                ),
+                                minimumSize: Size.zero,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
                                 ),
                               ),
-                              if (attendance != null) ...[
-                                OutlinedButton.icon(
-                                  onPressed: () {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) =>
-                                            const AttendanceScreen(),
-                                      ),
-                                    );
-                                  },
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: _primaryBlue,
-                                    side: const BorderSide(
-                                      color: Color(0xFFBFDBFE),
-                                    ),
-                                    backgroundColor: const Color(0xFFEFF6FF),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 8,
-                                    ),
-                                    minimumSize: Size.zero,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                  ),
-                                  icon: const Icon(
-                                    Icons.how_to_reg_outlined,
-                                    size: 16,
-                                  ),
-                                  label: const Text(
-                                    'Attendance',
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
+                              icon: const Icon(
+                                Icons.how_to_reg_outlined,
+                                size: 16,
+                              ),
+                              label: const Text(
+                                'Attendance',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
                                 ),
-                                const SizedBox(width: 8),
-                                Tooltip(
-                                  message: 'Participation history',
-                                  child: InkWell(
-                                    borderRadius: BorderRadius.circular(12),
-                                    onTap: () {
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) =>
-                                              const ParticipationHistoryScreen(),
-                                        ),
-                                      );
-                                    },
-                                    child: Container(
-                                      width: 38,
-                                      height: 38,
-                                      decoration: BoxDecoration(
-                                        color: AppColors.background,
-                                        borderRadius: BorderRadius.circular(12),
-                                        border: Border.all(
-                                          color: AppColors.border,
-                                        ),
-                                      ),
-                                      child: const Icon(
-                                        Icons.history_rounded,
-                                        size: 20,
-                                        color: _darkHeading,
-                                      ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                          ],
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: AppColors.background,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                const Icon(
+                                  Icons.notifications_none_rounded,
+                                  size: 21,
+                                  color: _darkHeading,
+                                ),
+                                Positioned(
+                                  right: 9,
+                                  top: 9,
+                                  child: Container(
+                                    width: 7,
+                                    height: 7,
+                                    decoration: const BoxDecoration(
+                                      color: AppColors.error,
+                                      shape: BoxShape.circle,
                                     ),
                                   ),
                                 ),
                               ],
-                            ],
+                            ),
                           ),
                         ],
                       ),
@@ -408,48 +450,45 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                       ),
                     )
                   else if (controller.myTasks.isEmpty)
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(28),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 92),
+                      sliver: SliverToBoxAdapter(
+                        child: Column(
+                          children: [
+                            // Figma 1:4072 Dashed "No active duty" card
+                            _buildNoActiveDutyCard(attendance),
+                          ],
+                        ),
+                      ),
+                    )
+                  else
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(20, 18, 20, 92),
+                      sliver: SliverList(
+                        delegate: SliverChildListDelegate([
+                          // Featured first duty card (Figma 1:3056 / 1:4323)
+                          _buildFeaturedDutyCard(
+                            context,
+                            controller,
+                            attendance,
+                            controller.myTasks.first,
+                          ),
+
+                          const SizedBox(height: 24),
+                          Row(
                             children: [
-                              Container(
-                                width: 64,
-                                height: 64,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFEFF6FF),
-                                  borderRadius: BorderRadius.circular(18),
-                                ),
-                                child: const Icon(
-                                  Icons.assignment_outlined,
-                                  size: 32,
-                                  color: _primaryBlue,
+                              const Expanded(
+                                child: Text(
+                                  'Upcoming duties',
+                                  style: TextStyle(
+                                    color: _darkHeading,
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                 ),
                               ),
-                              const SizedBox(height: 14),
-                              const Text(
-                                'No tasks yet',
-                                style: TextStyle(
-                                  color: _darkHeading,
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              const Text(
-                                'Operations you join will appear here.',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: AppColors.secondaryText,
-                                  fontSize: 13,
-                                ),
-                              ),
-                              if (attendance != null) ...[
-                                const SizedBox(height: 18),
-                                OutlinedButton.icon(
+                              if (attendance != null)
+                                TextButton(
                                   onPressed: () {
                                     Navigator.push(
                                       context,
@@ -459,82 +498,47 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                                       ),
                                     );
                                   },
-                                  icon: const Icon(
-                                    Icons.history_rounded,
-                                    size: 18,
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: _primaryBlue,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                    ),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
                                   ),
-                                  label: const Text(
-                                    'View Participation History',
+                                  child: const Text(
+                                    'View history',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                 ),
-                              ],
                             ],
                           ),
-                        ),
-                      ),
-                    )
-                  else
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
-                      sliver: SliverList(
-                        delegate: SliverChildListDelegate([
-                          // Featured first duty card
-                          _buildFeaturedDutyCard(
-                            context,
-                            controller,
-                            attendance,
-                            controller.myTasks.first,
-                          ),
+                          const SizedBox(height: 12),
 
-                          if (controller.myTasks.length > 1) ...[
-                            const SizedBox(height: 24),
-                            Row(
-                              children: [
-                                const Expanded(
-                                  child: Text(
-                                    'Upcoming duties',
-                                    style: TextStyle(
-                                      color: _darkHeading,
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                ),
-                                if (attendance != null)
-                                  TextButton(
-                                    onPressed: () {
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) =>
-                                              const ParticipationHistoryScreen(),
-                                        ),
-                                      );
-                                    },
-                                    style: TextButton.styleFrom(
-                                      foregroundColor: _primaryBlue,
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 6,
-                                      ),
-                                      minimumSize: Size.zero,
-                                      tapTargetSize:
-                                          MaterialTapTargetSize.shrinkWrap,
-                                    ),
-                                    child: const Text(
-                                      'View history',
-                                      style: TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
+                          if (controller.myTasks.length > 1)
                             ...controller.myTasks
                                 .skip(1)
-                                .map((op) => _buildUpcomingCard(context, op)),
-                          ],
+                                .map((op) => _buildUpcomingCard(context, op))
+                          else
+                            Container(
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                color: AppColors.surface,
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(color: AppColors.border),
+                              ),
+                              child: const Text(
+                                'No additional upcoming duties scheduled.',
+                                style: TextStyle(
+                                  color: AppColors.secondaryText,
+                                  fontSize: 12.5,
+                                ),
+                              ),
+                            ),
                         ]),
                       ),
                     ),
@@ -542,6 +546,86 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
               ),
             );
           },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNoActiveDutyCard(AttendanceController? attendance) {
+    return CustomPaint(
+      painter: const _DashedCardPainter(
+        color: Color(0xFFCBD5E1),
+        radius: 20,
+      ),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 34),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Column(
+          children: [
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(15),
+              ),
+              child: const Icon(
+                Icons.calendar_today_outlined,
+                size: 24,
+                color: AppColors.secondaryText,
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'No active duty',
+              style: TextStyle(
+                color: _darkHeading,
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _recentlyCancelled
+                  ? 'Your canceled sign-up has been removed. Browse operations to find another way to help.'
+                  : 'Operations you join will appear here. Browse operations to find a way to help.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: AppColors.secondaryText,
+                fontSize: 12,
+                height: 1.45,
+              ),
+            ),
+            if (attendance != null) ...[
+              const SizedBox(height: 18),
+              OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const ParticipationHistoryScreen(),
+                    ),
+                  );
+                },
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: _primaryBlue,
+                  side: const BorderSide(color: Color(0xFFBFDBFE)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                icon: const Icon(Icons.history_rounded, size: 17),
+                label: const Text(
+                  'View Participation History',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );
@@ -1060,5 +1144,45 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
         ),
       ),
     );
+  }
+}
+
+class _DashedCardPainter extends CustomPainter {
+  final Color color;
+  final double radius;
+
+  const _DashedCardPainter({
+    required this.color,
+    required this.radius,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1.2
+      ..style = PaintingStyle.stroke;
+
+    final rrect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(0.6, 0.6, size.width - 1.2, size.height - 1.2),
+      Radius.circular(radius),
+    );
+    final path = Path()..addRRect(rrect);
+
+    const dashWidth = 6.0;
+    const dashSpace = 4.0;
+    for (final metric in path.computeMetrics()) {
+      double distance = 0;
+      while (distance < metric.length) {
+        final end = (distance + dashWidth).clamp(0.0, metric.length);
+        canvas.drawPath(metric.extractPath(distance, end), paint);
+        distance += dashWidth + dashSpace;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedCardPainter oldDelegate) {
+    return oldDelegate.color != color || oldDelegate.radius != radius;
   }
 }

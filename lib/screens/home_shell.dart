@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_colors.dart';
+import '../widgets/chatbot_fab.dart';
 import 'community_screen.dart';
 import 'home_screen.dart';
 import 'operations/my_tasks_screen.dart';
@@ -66,9 +67,18 @@ class _HomeShellState extends State<HomeShell> {
     ];
 
     return Scaffold(
-      body: IndexedStack(
-        index: _selectedIndex,
-        children: screens,
+      body: Stack(
+        children: [
+          IndexedStack(
+            index: _selectedIndex,
+            children: screens,
+          ),
+          const Positioned(
+            right: 16,
+            bottom: 14,
+            child: ChatbotFab(),
+          ),
+        ],
       ),
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
