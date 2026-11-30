@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../data/attendance_controller.dart';
 import '../../data/operations_controller.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/skeleton_loader.dart';
+import '../attendance/check_in_screen.dart';
 import 'safety_reminder_dialog.dart';
 
 class OperationDetailScreen extends StatefulWidget {
@@ -21,9 +23,21 @@ class OperationDetailScreen extends StatefulWidget {
 class _OperationDetailScreenState extends State<OperationDetailScreen> {
   static const _primaryBlue = Color(0xFF2563EB);
   static const _buttonBlue = Color(0xFF3B82F6);
+  static const _checkOutGreen = Color(0xFF22C55E);
   static const _darkHeading = Color(0xFF0F172A);
 
   bool _isSubmitting = false;
+
+  AttendanceController? _maybeAttendance(
+    BuildContext context, {
+    bool listen = true,
+  }) {
+    try {
+      return Provider.of<AttendanceController>(context, listen: listen);
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
 
   @override
   void initState() {
@@ -32,7 +46,54 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       context.read<OperationsController>().loadDetail(widget.operationId);
+      final attendance = _maybeAttendance(context, listen: false);
+      if (attendance != null && attendance.records.isEmpty) {
+        attendance.loadHistory();
+      }
     });
+  }
+
+  bool _hasStarted(Map<String, dynamic> operation) {
+    final status = operation['display_status']?.toString() ?? '';
+    if (status == 'ongoing' || status == 'completed') return true;
+    final startsAt = DateTime.tryParse(operation['starts_at']?.toString() ?? '');
+    if (startsAt == null) return false;
+    return !startsAt.toLocal().isAfter(DateTime.now());
+  }
+
+  Future<void> _openCheckIn(Map<String, dynamic> operation) async {
+    await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CheckInScreen(
+          operationId: widget.operationId,
+          operationTitle: operation['title']?.toString(),
+          location: operation['location']?.toString(),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _checkOut(AttendanceController attendance) async {
+    setState(() => _isSubmitting = true);
+    final success = await attendance.checkOut(widget.operationId);
+    if (!mounted) return;
+    setState(() => _isSubmitting = false);
+
+    if (success) {
+      await context.read<OperationsController>().loadMyTasks();
+    }
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          success
+              ? 'Checked out successfully. Waiting for admin confirmation.'
+              : attendance.error ?? 'Unable to check out.',
+        ),
+      ),
+    );
   }
 
   Future<void> _joinOperation(
@@ -275,6 +336,20 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
 
           final isUnavailable =
               status == 'cancelled' || status == 'completed';
+          final attendance = _maybeAttendance(context);
+          final attendanceRecord =
+              attendance?.recordForOperation(widget.operationId);
+          final checkinAt = attendanceRecord?['checkin_at']?.toString();
+          final checkoutAt = attendanceRecord?['checkout_at']?.toString();
+          final canCheckIn = isSignedUp &&
+              attendance != null &&
+              attendanceRecord == null &&
+              _hasStarted(operation) &&
+              !isUnavailable;
+          final canCheckOut = attendance != null &&
+              checkinAt != null &&
+              checkoutAt == null &&
+              status != 'cancelled';
 
           final (badgeLabel, badgeBg, badgeFg) = switch (status) {
             'cancelled' => (
@@ -597,6 +672,65 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
                   ),
                 ),
               ],
+              // Attendance Status Card (when signed up and checked in / recorded)
+              if (attendanceRecord != null) ...[
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEFF6FF),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: const Color(0xFFBFDBFE)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Text(
+                            'ATTENDANCE STATUS',
+                            style: TextStyle(
+                              color: _primaryBlue,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.9,
+                            ),
+                          ),
+                          const Spacer(),
+                          Text(
+                            AttendanceController.statusLabel(attendanceRecord),
+                            style: const TextStyle(
+                              color: _darkHeading,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (checkinAt != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          'Checked in: ${_formatDateTime(checkinAt)}',
+                          style: const TextStyle(
+                            color: AppColors.secondaryText,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                      if (checkoutAt != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          'Checked out: ${_formatDateTime(checkoutAt)}',
+                          style: const TextStyle(
+                            color: AppColors.secondaryText,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 22),
 
               // Action Area
@@ -614,6 +748,40 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
                     style: TextStyle(
                       color: Color(0xFFDC2626),
                       fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                )
+              else if (canCheckOut)
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _checkOutGreen,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: _isSubmitting || attendance.isSubmitting
+                        ? null
+                        : () => _checkOut(attendance),
+                    icon: (_isSubmitting || attendance.isSubmitting)
+                        ? const SizedBox(
+                            height: 18,
+                            width: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.access_time_rounded, size: 19),
+                    label: const Text(
+                      'Check Out',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 )
@@ -635,35 +803,70 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
                   ),
                 )
               else if (isSignedUp)
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFFDC2626),
-                      side: const BorderSide(color: Color(0xFFFCA5A5)),
-                      backgroundColor: const Color(0xFFFEF2F2),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    onPressed: _isSubmitting
-                        ? null
-                        : () => _cancelOperation(controller),
-                    child: _isSubmitting
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text(
-                            'Cancel Signup',
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (canCheckIn) ...[
+                      SizedBox(
+                        width: double.infinity,
+                        height: 48,
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: _buttonBlue,
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          onPressed: _isSubmitting
+                              ? null
+                              : () => _openCheckIn(operation),
+                          icon: const Icon(Icons.vpn_key_outlined, size: 19),
+                          label: const Text(
+                            'Check In',
                             style: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                  ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    if (attendanceRecord == null)
+                      SizedBox(
+                        width: double.infinity,
+                        height: 48,
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFFDC2626),
+                            side: const BorderSide(color: Color(0xFFFCA5A5)),
+                            backgroundColor: const Color(0xFFFEF2F2),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          onPressed: _isSubmitting
+                              ? null
+                              : () => _cancelOperation(controller),
+                          child: _isSubmitting
+                              ? const SizedBox(
+                                  height: 20,
+                                  width: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Text(
+                                  'Cancel Signup',
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                        ),
+                      ),
+                  ],
                 )
               else
                 Container(

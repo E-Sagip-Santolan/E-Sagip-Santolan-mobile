@@ -1,8 +1,12 @@
+import 'api_attendance_repository.dart';
 import 'api_auth_repository.dart';
 import 'api_health_repository.dart';
 import 'api_operations_repository.dart';
+import 'attendance_controller.dart';
+import 'attendance_repository.dart';
 import 'auth_repository.dart';
 import 'health_repository.dart';
+import 'mock_attendance_repository.dart';
 import 'mock_auth_repository.dart';
 import 'mock_health_repository.dart';
 import 'mock_operations_repository.dart';
@@ -14,6 +18,7 @@ import 'skills_repository.dart';
 const bool useMock = bool.fromEnvironment('USE_MOCK', defaultValue: false);
 const bool useMockAuth = useMock;
 const bool useMockOperations = useMock;
+const bool useMockAttendance = useMock;
 
 final HealthRepository healthRepository = useMock
     ? MockHealthRepository()
@@ -27,7 +32,14 @@ final OperationsRepository operationsRepository = useMockOperations
     ? MockOperationsRepository()
     : ApiOperationsRepository();
 
+final AttendanceRepository attendanceRepository = useMockAttendance
+    ? MockAttendanceRepository()
+    : ApiAttendanceRepository();
+
 final OperationsController operationsController =
     OperationsController(operationsRepository);
+
+final AttendanceController attendanceController =
+    AttendanceController(attendanceRepository);
 
 final SkillsRepository skillsRepository = SkillsRepository();

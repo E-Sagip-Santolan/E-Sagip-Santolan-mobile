@@ -1,9 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../data/attendance_controller.dart';
 import '../../data/operations_controller.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/skeleton_loader.dart';
+import '../attendance/attendance_screen.dart';
+import '../attendance/check_in_screen.dart';
+import '../attendance/participation_history_screen.dart';
 import 'operation_detail_screen.dart';
 
 class MyTasksScreen extends StatefulWidget {
@@ -16,6 +20,7 @@ class MyTasksScreen extends StatefulWidget {
 class _MyTasksScreenState extends State<MyTasksScreen> {
   static const _primaryBlue = Color(0xFF2563EB);
   static const _buttonBlue = Color(0xFF3B82F6);
+  static const _checkOutGreen = Color(0xFF22C55E);
   static const _darkHeading = Color(0xFF0F172A);
   static const _mutedIcon = Color(0xFF94A3B8);
 
@@ -36,14 +41,88 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
 
   bool _isCancelling = false;
 
+  AttendanceController? _maybeAttendance(
+    BuildContext context, {
+    bool listen = true,
+  }) {
+    try {
+      return Provider.of<AttendanceController>(context, listen: listen);
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      context.read<OperationsController>().loadMyTasks();
+      _refreshAll();
     });
+  }
+
+  Future<void> _refreshAll() async {
+    final ops = context.read<OperationsController>();
+    final attendance = _maybeAttendance(context, listen: false);
+    await Future.wait([
+      ops.loadMyTasks(),
+      if (attendance != null) attendance.loadHistory(),
+    ]);
+  }
+
+  bool _hasStarted(Map<String, dynamic> operation) {
+    final status = operation['display_status']?.toString() ?? '';
+    if (status == 'ongoing' || status == 'completed') return true;
+    final startsAt = DateTime.tryParse(operation['starts_at']?.toString() ?? '');
+    if (startsAt == null) return false;
+    return !startsAt.toLocal().isAfter(DateTime.now());
+  }
+
+  String _formatTime(BuildContext context, String? iso) {
+    final dt = DateTime.tryParse(iso ?? '');
+    if (dt == null) return '--';
+    return MaterialLocalizations.of(context)
+        .formatTimeOfDay(TimeOfDay.fromDateTime(dt.toLocal()));
+  }
+
+  Future<void> _openCheckIn(Map<String, dynamic> operation) async {
+    final checkedIn = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CheckInScreen(
+          operationId: operation['id'] as int,
+          operationTitle: operation['title']?.toString(),
+          location: operation['location']?.toString(),
+        ),
+      ),
+    );
+    if (checkedIn == true && mounted) {
+      await _refreshAll();
+    }
+  }
+
+  Future<void> _handleCheckOut(
+    AttendanceController attendance,
+    Map<String, dynamic> operation,
+  ) async {
+    final success = await attendance.checkOut(operation['id'] as int);
+    if (!mounted) return;
+
+    if (success) {
+      await context.read<OperationsController>().loadMyTasks();
+    }
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          success
+              ? 'Checked out successfully. Waiting for admin confirmation.'
+              : attendance.error ?? 'Unable to check out.',
+        ),
+      ),
+    );
   }
 
   Future<void> _confirmCancel(
@@ -177,6 +256,7 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
     final todayLabel = MaterialLocalizations.of(context).formatFullDate(
       DateTime.now(),
     );
+    final attendance = _maybeAttendance(context);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -184,7 +264,7 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
         child: Consumer<OperationsController>(
           builder: (context, controller, child) {
             return RefreshIndicator(
-              onRefresh: controller.loadMyTasks,
+              onRefresh: _refreshAll,
               child: CustomScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
@@ -192,62 +272,107 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                   SliverToBoxAdapter(
                     child: Container(
                       color: AppColors.surface,
-                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-                      child: Row(
+                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text(
-                                  'My Tasks',
-                                  style: TextStyle(
-                                    color: _darkHeading,
-                                    fontSize: 24,
-                                    fontWeight: FontWeight.w800,
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'My Tasks',
+                                      style: TextStyle(
+                                        color: _darkHeading,
+                                        fontSize: 24,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      todayLabel,
+                                      style: const TextStyle(
+                                        color: AppColors.secondaryText,
+                                        fontSize: 12.5,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (attendance != null) ...[
+                                OutlinedButton.icon(
+                                  onPressed: () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) =>
+                                            const AttendanceScreen(),
+                                      ),
+                                    );
+                                  },
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: _primaryBlue,
+                                    side: const BorderSide(
+                                      color: Color(0xFFBFDBFE),
+                                    ),
+                                    backgroundColor: const Color(0xFFEFF6FF),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 8,
+                                    ),
+                                    minimumSize: Size.zero,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                  icon: const Icon(
+                                    Icons.how_to_reg_outlined,
+                                    size: 16,
+                                  ),
+                                  label: const Text(
+                                    'Attendance',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  todayLabel,
-                                  style: const TextStyle(
-                                    color: AppColors.secondaryText,
-                                    fontSize: 12.5,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Container(
-                            width: 42,
-                            height: 42,
-                            decoration: BoxDecoration(
-                              color: AppColors.background,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: AppColors.border),
-                            ),
-                            child: Stack(
-                              alignment: Alignment.center,
-                              children: [
-                                const Icon(
-                                  Icons.notifications_none_rounded,
-                                  size: 22,
-                                  color: _darkHeading,
-                                ),
-                                Positioned(
-                                  right: 10,
-                                  top: 10,
-                                  child: Container(
-                                    width: 7,
-                                    height: 7,
-                                    decoration: const BoxDecoration(
-                                      color: AppColors.error,
-                                      shape: BoxShape.circle,
+                                const SizedBox(width: 8),
+                                Tooltip(
+                                  message: 'Participation history',
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(12),
+                                    onTap: () {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) =>
+                                              const ParticipationHistoryScreen(),
+                                        ),
+                                      );
+                                    },
+                                    child: Container(
+                                      width: 38,
+                                      height: 38,
+                                      decoration: BoxDecoration(
+                                        color: AppColors.background,
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(
+                                          color: AppColors.border,
+                                        ),
+                                      ),
+                                      child: const Icon(
+                                        Icons.history_rounded,
+                                        size: 20,
+                                        color: _darkHeading,
+                                      ),
                                     ),
                                   ),
                                 ),
                               ],
-                            ),
+                            ],
                           ),
                         ],
                       ),
@@ -274,7 +399,7 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                               ),
                               const SizedBox(height: 12),
                               FilledButton(
-                                onPressed: controller.loadMyTasks,
+                                onPressed: _refreshAll,
                                 child: const Text('Retry'),
                               ),
                             ],
@@ -322,6 +447,27 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                                   fontSize: 13,
                                 ),
                               ),
+                              if (attendance != null) ...[
+                                const SizedBox(height: 18),
+                                OutlinedButton.icon(
+                                  onPressed: () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) =>
+                                            const ParticipationHistoryScreen(),
+                                      ),
+                                    );
+                                  },
+                                  icon: const Icon(
+                                    Icons.history_rounded,
+                                    size: 18,
+                                  ),
+                                  label: const Text(
+                                    'View Participation History',
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),
@@ -336,18 +482,53 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                           _buildFeaturedDutyCard(
                             context,
                             controller,
+                            attendance,
                             controller.myTasks.first,
                           ),
 
                           if (controller.myTasks.length > 1) ...[
                             const SizedBox(height: 24),
-                            const Text(
-                              'Upcoming duties',
-                              style: TextStyle(
-                                color: _darkHeading,
-                                fontSize: 17,
-                                fontWeight: FontWeight.w800,
-                              ),
+                            Row(
+                              children: [
+                                const Expanded(
+                                  child: Text(
+                                    'Upcoming duties',
+                                    style: TextStyle(
+                                      color: _darkHeading,
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                                if (attendance != null)
+                                  TextButton(
+                                    onPressed: () {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) =>
+                                              const ParticipationHistoryScreen(),
+                                        ),
+                                      );
+                                    },
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: _primaryBlue,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                      ),
+                                      minimumSize: Size.zero,
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                    ),
+                                    child: const Text(
+                                      'View history',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                              ],
                             ),
                             const SizedBox(height: 12),
                             ...controller.myTasks
@@ -369,8 +550,10 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
   Widget _buildFeaturedDutyCard(
     BuildContext context,
     OperationsController controller,
+    AttendanceController? attendance,
     Map<String, dynamic> operation,
   ) {
+    final opId = operation['id'] as int;
     final status = operation['display_status']?.toString() ?? 'scheduled';
     final startsAt = DateTime.tryParse(operation['starts_at']?.toString() ?? '');
     final isToday = startsAt != null &&
@@ -378,10 +561,18 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
         startsAt.toLocal().month == DateTime.now().month &&
         startsAt.toLocal().day == DateTime.now().day;
 
-    final badgeText = status == 'ongoing'
-        ? 'ONGOING DUTY'
-        : isToday
-            ? "TODAY'S DUTY"
+    final started = _hasStarted(operation);
+    final record = attendance?.recordForOperation(opId);
+    final checkinAt = record?['checkin_at']?.toString();
+    final checkoutAt = record?['checkout_at']?.toString();
+    final attendanceStatus = record?['status']?.toString();
+    final isCheckedIn = checkinAt != null && checkoutAt == null;
+    final isCheckedOut = checkinAt != null && checkoutAt != null;
+
+    final badgeText = status == 'ongoing' || isToday
+        ? "TODAY'S DUTY"
+        : status == 'completed'
+            ? 'PENDING CHECK-OUT'
             : 'UPCOMING DUTY';
 
     return Container(
@@ -410,47 +601,91 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFEE2E2),
-                          borderRadius: BorderRadius.circular(99),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 6,
-                              height: 6,
-                              decoration: const BoxDecoration(
-                                color: Color(0xFFDC2626),
-                                shape: BoxShape.circle,
-                              ),
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
                             ),
-                            const SizedBox(width: 6),
-                            Text(
-                              badgeText,
-                              style: const TextStyle(
-                                color: Color(0xFF991B1B),
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.5,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFEE2E2),
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 6,
+                                  height: 6,
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xFFDC2626),
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  badgeText,
+                                  style: const TextStyle(
+                                    color: Color(0xFF991B1B),
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (record != null) ...[
+                            const Spacer(),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: attendanceStatus == 'confirmed'
+                                    ? const Color(0xFFDCFCE7)
+                                    : attendanceStatus == 'rejected'
+                                        ? const Color(0xFFFEE2E2)
+                                        : const Color(0xFFFEF3C7),
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: Text(
+                                AttendanceController.statusLabel(record),
+                                style: TextStyle(
+                                  color: attendanceStatus == 'confirmed'
+                                      ? const Color(0xFF15803D)
+                                      : attendanceStatus == 'rejected'
+                                          ? const Color(0xFFDC2626)
+                                          : const Color(0xFFB45309),
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
                           ],
-                        ),
+                        ],
                       ),
                       const SizedBox(height: 12),
 
-                      Text(
-                        operation['title']?.toString() ?? '',
-                        style: const TextStyle(
-                          color: _darkHeading,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
+                      InkWell(
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  OperationDetailScreen(operationId: opId),
+                            ),
+                          );
+                        },
+                        child: Text(
+                          operation['title']?.toString() ?? '',
+                          style: const TextStyle(
+                            color: _darkHeading,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -499,7 +734,7 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                       ),
                       const SizedBox(height: 14),
 
-                      // Inner action box
+                      // Inner action bar (matches Figma 1:3056 & 1:4323)
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
@@ -513,9 +748,15 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    status == 'ongoing'
-                                        ? 'OPERATION ACTIVE'
-                                        : 'SIGN-UP CONFIRMED',
+                                    isCheckedIn
+                                        ? 'YOU ARE CHECKED IN'
+                                        : isCheckedOut
+                                            ? AttendanceController.statusLabel(
+                                                record,
+                                              ).toUpperCase()
+                                            : started
+                                                ? 'CHECK-IN IS OPEN'
+                                                : 'SIGN-UP CONFIRMED',
                                     style: const TextStyle(
                                       color: _primaryBlue,
                                       fontSize: 9.5,
@@ -524,9 +765,15 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                                     ),
                                   ),
                                   const SizedBox(height: 2),
-                                  const Text(
-                                    'View details or cancel',
-                                    style: TextStyle(
+                                  Text(
+                                    isCheckedIn
+                                        ? 'Checked in at ${_formatTime(context, checkinAt)}'
+                                        : isCheckedOut
+                                            ? 'Out at ${_formatTime(context, checkoutAt)}'
+                                            : started
+                                                ? 'Enter the code from your coordinator'
+                                                : 'View details or cancel',
+                                    style: const TextStyle(
                                       color: _darkHeading,
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w600,
@@ -536,65 +783,137 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                               ),
                             ),
                             const SizedBox(width: 8),
-                            OutlinedButton(
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: const Color(0xFFDC2626),
-                                side: const BorderSide(
-                                  color: Color(0xFFFECACA),
-                                ),
-                                backgroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 8,
-                                ),
-                                minimumSize: Size.zero,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                              ),
-                              onPressed: _isCancelling
-                                  ? null
-                                  : () => _confirmCancel(controller, operation),
-                              child: const Text(
-                                'Cancel',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            FilledButton(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: _buttonBlue,
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 8,
-                                ),
-                                minimumSize: Size.zero,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                              ),
-                              onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => OperationDetailScreen(
-                                      operationId: operation['id'] as int,
-                                    ),
+                            if (!isCheckedIn && !isCheckedOut) ...[
+                              OutlinedButton(
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: const Color(0xFFDC2626),
+                                  side: const BorderSide(
+                                    color: Color(0xFFFECACA),
                                   ),
-                                );
-                              },
-                              child: const Text(
-                                'Details',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
+                                  backgroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 11,
+                                    vertical: 8,
+                                  ),
+                                  minimumSize: Size.zero,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                ),
+                                onPressed: _isCancelling
+                                    ? null
+                                    : () =>
+                                        _confirmCancel(controller, operation),
+                                child: const Text(
+                                  'Cancel',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ),
-                            ),
+                              const SizedBox(width: 6),
+                            ],
+                            if (isCheckedIn && attendance != null)
+                              FilledButton.icon(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: _checkOutGreen,
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 8,
+                                  ),
+                                  minimumSize: Size.zero,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                ),
+                                onPressed: attendance.isSubmitting
+                                    ? null
+                                    : () =>
+                                        _handleCheckOut(attendance, operation),
+                                icon: attendance.isSubmitting
+                                    ? const SizedBox(
+                                        width: 14,
+                                        height: 14,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Colors.white,
+                                        ),
+                                      )
+                                    : const Icon(
+                                        Icons.access_time_rounded,
+                                        size: 15,
+                                      ),
+                                label: const Text(
+                                  'Check out',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              )
+                            else if (started &&
+                                !isCheckedOut &&
+                                attendance != null)
+                              FilledButton.icon(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: _buttonBlue,
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 8,
+                                  ),
+                                  minimumSize: Size.zero,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                ),
+                                onPressed: () => _openCheckIn(operation),
+                                icon: const Icon(
+                                  Icons.vpn_key_outlined,
+                                  size: 15,
+                                ),
+                                label: const Text(
+                                  'Check in',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              )
+                            else
+                              FilledButton(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: _buttonBlue,
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 8,
+                                  ),
+                                  minimumSize: Size.zero,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                ),
+                                onPressed: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => OperationDetailScreen(
+                                        operationId: opId,
+                                      ),
+                                    ),
+                                  );
+                                },
+                                child: const Text(
+                                  'Details',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
                           ],
                         ),
                       ),

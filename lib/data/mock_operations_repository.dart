@@ -8,13 +8,15 @@ class MockOperationsRepository implements OperationsRepository {
       'description':
           'Assist in organizing and distributing relief goods to families affected by flooding.',
       'location': 'Barangay Santolan Covered Court',
-      'starts_at': DateTime.now().add(const Duration(days: 2)).toIso8601String(),
+      'starts_at': DateTime.now()
+          .subtract(const Duration(minutes: 30))
+          .toIso8601String(),
       'ends_at': DateTime.now()
-          .add(const Duration(days: 2, hours: 4))
+          .add(const Duration(hours: 3, minutes: 30))
           .toIso8601String(),
       'volunteer_slots': 20,
       'status': 'scheduled',
-      'display_status': 'scheduled',
+      'display_status': 'ongoing',
       'signed_up_count': 12,
       'remaining_slots': 8,
       'is_full': false,
