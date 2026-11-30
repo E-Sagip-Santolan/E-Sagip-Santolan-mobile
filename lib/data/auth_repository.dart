@@ -16,4 +16,7 @@ abstract class AuthRepository {
   Future<Map<String, dynamic>> updateProfile(
     Map<String, dynamic> data,
   );
+
+  /// Returns an error message if [email] is already taken/invalid, or `null` if available.
+  Future<String?> checkEmailAvailability(String email);
 }

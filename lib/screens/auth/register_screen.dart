@@ -67,6 +67,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   String? _skillsError;
   String? _serverEmailError;
   String? _serverBirthdateError;
+  String? _lastVerifiedAvailableEmail;
+  bool _checkingEmail = false;
 
   @override
   void initState() {
@@ -118,10 +120,44 @@ class _RegisterScreenState extends State<RegisterScreen> {
     };
   }
 
-  void _continueStep() {
+  Future<void> _continueStep() async {
     setState(() => _showStepErrors = true);
 
     if (!_validateCurrentStep()) return;
+
+    if (_currentStep == 0) {
+      final email = _emailController.text.trim().toLowerCase();
+      if (email != _lastVerifiedAvailableEmail) {
+        setState(() {
+          _checkingEmail = true;
+          _serverEmailError = null;
+        });
+
+        final emailError =
+            await context.read<AuthController>().checkEmailAvailability(email);
+
+        if (!mounted) return;
+
+        if (emailError != null) {
+          setState(() {
+            _checkingEmail = false;
+            _serverEmailError = emailError;
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(emailError)),
+          );
+          return;
+        }
+
+        setState(() {
+          _checkingEmail = false;
+          _lastVerifiedAvailableEmail = email;
+          _currentStep++;
+          _showStepErrors = false;
+        });
+        return;
+      }
+    }
 
     setState(() {
       _currentStep++;
@@ -812,8 +848,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
               focusNode: _emailFocusNode,
               keyboardType: TextInputType.emailAddress,
               onChanged: (_) {
-                if (_serverEmailError != null) {
-                  setState(() => _serverEmailError = null);
+                if (_serverEmailError != null ||
+                    _lastVerifiedAvailableEmail != null) {
+                  setState(() {
+                    _serverEmailError = null;
+                    _lastVerifiedAvailableEmail = null;
+                  });
                 }
               },
               decoration: _inputDecoration(
@@ -975,7 +1015,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
             _buildPrimaryButton(
               label: 'Continue',
-              onPressed: authController.loading ? null : _continueStep,
+              loading: _checkingEmail,
+              onPressed: (authController.loading || _checkingEmail)
+                  ? null
+                  : _continueStep,
             ),
           ],
         ),
@@ -1699,7 +1742,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
             _buildPrimaryButton(
               label: 'Continue',
-              onPressed: authController.loading ? null : _continueStep,
+              loading: _checkingEmail,
+              onPressed: (authController.loading || _checkingEmail)
+                  ? null
+                  : _continueStep,
             ),
           ],
         ),

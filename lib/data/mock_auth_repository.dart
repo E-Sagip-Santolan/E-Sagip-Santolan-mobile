@@ -3,6 +3,7 @@ import 'auth_repository.dart';
 
 class MockAuthRepository implements AuthRepository {
   Map<String, dynamic>? _currentUser;
+  final Set<String> _registeredEmails = {'taken@example.com'};
 
   @override
   Future<Map<String, dynamic>> register(
@@ -11,6 +12,7 @@ class MockAuthRepository implements AuthRepository {
     await Future.delayed(const Duration(seconds: 1));
 
     final email = data['email'].toString().toLowerCase();
+    _registeredEmails.add(email);
 
     _currentUser = _createUser(data, email);
 
@@ -58,6 +60,15 @@ class MockAuthRepository implements AuthRepository {
     };
 
     return _currentUser!;
+  }
+
+  @override
+  Future<String?> checkEmailAvailability(String email) async {
+    final normalized = email.trim().toLowerCase();
+    if (_registeredEmails.contains(normalized)) {
+      return 'The email has already been taken.';
+    }
+    return null;
   }
 
   Map<String, dynamic> _createUser(
