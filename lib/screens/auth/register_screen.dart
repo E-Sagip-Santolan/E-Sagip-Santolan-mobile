@@ -10,7 +10,12 @@ import '../../widgets/skeleton_loader.dart';
 import 'privacy_consent_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
-  const RegisterScreen({super.key});
+  final bool isResubmit;
+
+  const RegisterScreen({
+    super.key,
+    this.isResubmit = false,
+  });
 
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
@@ -75,11 +80,114 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.initState();
     _emailFocusNode.addListener(_onEmailFocusChanged);
     _loadSkills();
+    if (widget.isResubmit) {
+      _privacyConsent = true;
+      _livesInBarangay = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _initResubmitProfile();
+      });
+    }
   }
 
-  void _onEmailFocusChanged() {
+  Future<void> _initResubmitProfile() async {
+    final authController = context.read<AuthController>();
+    _prefillFromUser(authController.user);
+
+    final user = authController.user;
+    final hasDetails = user != null &&
+        ((user['contact_number'] ?? user['phone'])?.toString().isNotEmpty ==
+                true ||
+            (user['address_area'] ?? user['address'])?.toString().isNotEmpty ==
+                true);
+    if (!hasDetails && !authController.loading) {
+      await authController.loadUser();
+      if (!mounted) return;
+      _prefillFromUser(authController.user);
+    }
+  }
+
+  void _prefillFromUser(Map<String, dynamic>? user) {
+    if (user == null) return;
+
+    final name = user['name']?.toString().trim() ?? '';
+    final email = user['email']?.toString().trim() ?? '';
+    final rawContact =
+        (user['contact_number'] ?? user['phone'])?.toString().trim() ?? '';
+    final digitsContact = rawContact.replaceAll(RegExp(r'[^0-9]'), '');
+    final address =
+        (user['address_area'] ?? user['address'])?.toString().trim() ?? '';
+    final training = user['training']?.toString().trim() ?? '';
+    final rawBirthdate =
+        (user['birthdate'] ?? user['birth_date'])?.toString().trim() ?? '';
+    final parsedBirthdate = DateTime.tryParse(rawBirthdate);
+    final rawSkills = user['skills'] is List ? user['skills'] as List : [];
+
+    setState(() {
+      if (_nameController.text.isEmpty && name.isNotEmpty) {
+        _nameController.text = name;
+      }
+      if (email.isNotEmpty) {
+        _emailController.text = email;
+      }
+      if (_contactController.text.isEmpty && digitsContact.isNotEmpty) {
+        _contactController.text = digitsContact.length > 11
+            ? digitsContact.substring(0, 11)
+            : digitsContact;
+      }
+      if (_addressController.text.isEmpty && address.isNotEmpty) {
+        _addressController.text = address;
+      }
+      if (_trainingController.text.isEmpty && training.isNotEmpty) {
+        _trainingController.text = training;
+      }
+      if (_birthDate == null && parsedBirthdate != null) {
+        _birthDate = parsedBirthdate;
+      }
+      if (user['is_resident'] is bool) {
+        _livesInBarangay = user['is_resident'] as bool;
+      }
+      if (_selectedSkills.isEmpty && rawSkills.isNotEmpty) {
+        for (final skill in rawSkills) {
+          final rawId = skill is Map ? skill['id'] : skill;
+          final id = rawId is int ? rawId : int.tryParse(rawId?.toString() ?? '');
+          if (id != null) {
+            _selectedSkills.add(id);
+          }
+        }
+      }
+    });
+  }
+
+  Future<void> _onEmailFocusChanged() async {
+    if (widget.isResubmit) return;
     if (!_emailFocusNode.hasFocus && _emailController.text.trim().isNotEmpty) {
-      _emailFieldKey.currentState?.validate();
+      final isValidFormat = _emailFieldKey.currentState?.validate() ?? false;
+      final email = _emailController.text.trim().toLowerCase();
+      if (!isValidFormat ||
+          _checkingEmail ||
+          email == _lastVerifiedAvailableEmail) {
+        return;
+      }
+
+      setState(() => _checkingEmail = true);
+      final emailError =
+          await context.read<AuthController>().checkEmailAvailability(email);
+      if (!mounted) return;
+
+      // Ignore stale result if the user edited the email while checking
+      if (_emailController.text.trim().toLowerCase() != email) {
+        setState(() => _checkingEmail = false);
+        return;
+      }
+
+      setState(() {
+        _checkingEmail = false;
+        _serverEmailError = emailError;
+        if (emailError == null) {
+          _lastVerifiedAvailableEmail = email;
+        }
+      });
     }
   }
 
@@ -108,8 +216,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final fieldsValid = _formKey.currentState?.validate() ?? true;
 
     return switch (_currentStep) {
-      0 => fieldsValid && _privacyConsent,
-      1 => _idImageBytes != null,
+      0 => widget.isResubmit ? fieldsValid : (fieldsValid && _privacyConsent),
+      1 => widget.isResubmit ? true : _idImageBytes != null,
       2 =>
         fieldsValid &&
             _birthDate != null &&
@@ -125,7 +233,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     if (!_validateCurrentStep()) return;
 
-    if (_currentStep == 0) {
+    if (_currentStep == 0 && !widget.isResubmit) {
       final email = _emailController.text.trim().toLowerCase();
       if (email != _lastVerifiedAvailableEmail) {
         setState(() {
@@ -498,6 +606,63 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     final controller = context.read<AuthController>();
 
+    if (widget.isResubmit) {
+      final ok = await controller.resubmitRegistration({
+        'name': _nameController.text.trim(),
+        'contact_number': _contactController.text.trim(),
+        'address_area': _addressController.text.trim(),
+        'birthdate': _formatApiDate(_birthDate!),
+        'is_resident': _livesInBarangay,
+        'availability': 'available',
+        if (_trainingController.text.trim().isNotEmpty)
+          'training': _trainingController.text.trim(),
+        'skills': _selectedSkills.toList(),
+        if (_idImageBytes != null) ...{
+          'valid_id_bytes': _idImageBytes!,
+          'valid_id_filename': _idFileName ??
+              (_idMimeType == 'image/png' ? 'valid_id.png' : 'valid_id.jpg'),
+        },
+      });
+
+      if (!mounted) return;
+
+      if (!ok || controller.error != null) {
+        final validIdErrors = controller.fieldErrors['valid_id'];
+        final birthdateErrors = controller.fieldErrors['birthdate'];
+
+        if (validIdErrors != null && validIdErrors.isNotEmpty) {
+          setState(() {
+            _idError = validIdErrors.first;
+            _currentStep = 1;
+            _showStepErrors = true;
+          });
+        } else if (birthdateErrors != null && birthdateErrors.isNotEmpty) {
+          setState(() {
+            _serverBirthdateError = birthdateErrors.first;
+            _currentStep = 2;
+            _showStepErrors = true;
+          });
+        }
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              controller.error ?? 'Unable to resubmit registration.',
+            ),
+          ),
+        );
+        return;
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Registration resubmitted. Waiting for admin approval.'),
+        ),
+      );
+      Navigator.popUntil(context, (route) => route.isFirst);
+      return;
+    }
+
     await controller.register({
       'name': _nameController.text.trim(),
       'email': _emailController.text.trim(),
@@ -749,7 +914,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  _currentStep == 0 ? 'Back to login' : 'Back',
+                  _currentStep == 0 && !widget.isResubmit
+                      ? 'Back to login'
+                      : 'Back',
                   style: const TextStyle(
                     color: AppColors.secondaryText,
                     fontSize: 12,
@@ -786,10 +953,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ),
         ),
         const SizedBox(height: 16),
-        const Text(
-          'JOIN THE COMMUNITY',
+        Text(
+          widget.isResubmit ? 'EDIT & RESUBMIT' : 'JOIN THE COMMUNITY',
           textAlign: TextAlign.center,
-          style: TextStyle(
+          style: const TextStyle(
             color: _buttonBlue,
             fontSize: 11,
             fontWeight: FontWeight.w800,
@@ -797,20 +964,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ),
         ),
         const SizedBox(height: 8),
-        const Text(
-          'Create your account',
+        Text(
+          widget.isResubmit ? 'Update your registration' : 'Create your account',
           textAlign: TextAlign.center,
-          style: TextStyle(
+          style: const TextStyle(
             color: AppColors.primaryText,
             fontSize: 25,
             fontWeight: FontWeight.w500,
           ),
         ),
         const SizedBox(height: 6),
-        const Text(
-          'Tell us a little about yourself to begin your volunteer journey in Santolan.',
+        Text(
+          widget.isResubmit
+              ? 'Review and update your registration details below, then resubmit for admin approval.'
+              : 'Tell us a little about yourself to begin your volunteer journey in Santolan.',
           textAlign: TextAlign.center,
-          style: TextStyle(
+          style: const TextStyle(
             color: AppColors.secondaryText,
             fontSize: 12,
             height: 1.45,
@@ -846,6 +1015,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
               key: _emailFieldKey,
               controller: _emailController,
               focusNode: _emailFocusNode,
+              readOnly: widget.isResubmit,
+              enabled: !widget.isResubmit,
               keyboardType: TextInputType.emailAddress,
               onChanged: (_) {
                 if (_serverEmailError != null ||
@@ -859,8 +1030,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
               decoration: _inputDecoration(
                 hint: 'Enter your email',
                 icon: Icons.mail_outline_rounded,
-              ).copyWith(errorText: _serverEmailError),
+              ).copyWith(
+                errorText: widget.isResubmit ? null : _serverEmailError,
+                helperText: widget.isResubmit
+                    ? 'Your account email cannot be changed during resubmission.'
+                    : null,
+                helperStyle: const TextStyle(
+                  color: AppColors.secondaryText,
+                  fontSize: 10.5,
+                ),
+              ),
               validator: (value) {
+                if (widget.isResubmit) return null;
                 if (_serverEmailError != null) {
                   return _serverEmailError;
                 }
@@ -874,142 +1055,144 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 return null;
               },
             ),
-            const SizedBox(height: 14),
+            if (!widget.isResubmit) ...[
+              const SizedBox(height: 14),
 
-            _fieldLabel('Password'),
-            const SizedBox(height: 6),
-            TextFormField(
-              controller: _passwordController,
-              obscureText: _obscurePassword,
-              decoration: _inputDecoration(
-                hint: 'Create a password',
-                icon: Icons.vpn_key_outlined,
-              ).copyWith(
-                suffixIcon: IconButton(
-                  icon: Icon(
-                    _obscurePassword
-                        ? Icons.visibility_outlined
-                        : Icons.visibility_off_outlined,
-                    size: 19,
-                    color: _mutedIcon,
-                  ),
-                  onPressed: () =>
-                      setState(() => _obscurePassword = !_obscurePassword),
-                ),
-              ),
-              validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return 'Password is required.';
-                }
-                if (value.length < 8) {
-                  return 'Password must be at least 8 characters.';
-                }
-                if (!RegExp(r'[A-Za-z]').hasMatch(value) ||
-                    !RegExp(r'[0-9]').hasMatch(value)) {
-                  return 'Password must contain letters and numbers.';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 14),
-
-            _fieldLabel('Confirm password'),
-            const SizedBox(height: 6),
-            TextFormField(
-              controller: _confirmPasswordController,
-              obscureText: _obscureConfirmPassword,
-              decoration: _inputDecoration(
-                hint: 'Re-enter your password',
-                icon: Icons.lock_outline_rounded,
-              ).copyWith(
-                suffixIcon: IconButton(
-                  icon: Icon(
-                    _obscureConfirmPassword
-                        ? Icons.visibility_outlined
-                        : Icons.visibility_off_outlined,
-                    size: 19,
-                    color: _mutedIcon,
-                  ),
-                  onPressed: () => setState(
-                    () => _obscureConfirmPassword = !_obscureConfirmPassword,
-                  ),
-                ),
-              ),
-              validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return 'Please confirm your password.';
-                }
-                if (value != _passwordController.text) {
-                  return 'Passwords do not match.';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 14),
-
-            // Privacy consent row
-            InkWell(
-              borderRadius: BorderRadius.circular(10),
-              onTap: _openPrivacyNotice,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    SizedBox(
-                      width: 22,
-                      height: 22,
-                      child: Checkbox(
-                        value: _privacyConsent,
-                        activeColor: _primaryBlue,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        onChanged: (value) {
-                          if (value == true) {
-                            _openPrivacyNotice();
-                          } else {
-                            setState(() => _privacyConsent = false);
-                          }
-                        },
-                      ),
+              _fieldLabel('Password'),
+              const SizedBox(height: 6),
+              TextFormField(
+                controller: _passwordController,
+                obscureText: _obscurePassword,
+                decoration: _inputDecoration(
+                  hint: 'Create a password',
+                  icon: Icons.vpn_key_outlined,
+                ).copyWith(
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      _obscurePassword
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                      size: 19,
+                      color: _mutedIcon,
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: RichText(
-                        text: const TextSpan(
-                          style: TextStyle(
-                            color: AppColors.secondaryText,
-                            fontSize: 11.5,
-                            height: 1.35,
+                    onPressed: () =>
+                        setState(() => _obscurePassword = !_obscurePassword),
+                  ),
+                ),
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Password is required.';
+                  }
+                  if (value.length < 8) {
+                    return 'Password must be at least 8 characters.';
+                  }
+                  if (!RegExp(r'[A-Za-z]').hasMatch(value) ||
+                      !RegExp(r'[0-9]').hasMatch(value)) {
+                    return 'Password must contain letters and numbers.';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 14),
+
+              _fieldLabel('Confirm password'),
+              const SizedBox(height: 6),
+              TextFormField(
+                controller: _confirmPasswordController,
+                obscureText: _obscureConfirmPassword,
+                decoration: _inputDecoration(
+                  hint: 'Re-enter your password',
+                  icon: Icons.lock_outline_rounded,
+                ).copyWith(
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      _obscureConfirmPassword
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                      size: 19,
+                      color: _mutedIcon,
+                    ),
+                    onPressed: () => setState(
+                      () => _obscureConfirmPassword = !_obscureConfirmPassword,
+                    ),
+                  ),
+                ),
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Please confirm your password.';
+                  }
+                  if (value != _passwordController.text) {
+                    return 'Passwords do not match.';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 14),
+
+              // Privacy consent row
+              InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: _openPrivacyNotice,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: Checkbox(
+                          value: _privacyConsent,
+                          activeColor: _primaryBlue,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(6),
                           ),
-                          children: [
-                            TextSpan(text: 'I agree to the '),
-                            TextSpan(
-                              text: 'Terms of Service and Privacy Policy',
-                              style: TextStyle(
-                                color: _primaryBlue,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            TextSpan(text: '.'),
-                          ],
+                          onChanged: (value) {
+                            if (value == true) {
+                              _openPrivacyNotice();
+                            } else {
+                              setState(() => _privacyConsent = false);
+                            }
+                          },
                         ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: RichText(
+                          text: const TextSpan(
+                            style: TextStyle(
+                              color: AppColors.secondaryText,
+                              fontSize: 11.5,
+                              height: 1.35,
+                            ),
+                            children: [
+                              TextSpan(text: 'I agree to the '),
+                              TextSpan(
+                                text: 'Terms of Service and Privacy Policy',
+                                style: TextStyle(
+                                  color: _primaryBlue,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              TextSpan(text: '.'),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
 
-            if (_showStepErrors && !_privacyConsent)
-              const Padding(
-                padding: EdgeInsets.only(top: 6),
-                child: Text(
-                  'Please review and accept the privacy notice to continue.',
-                  style: TextStyle(color: AppColors.error, fontSize: 11),
+              if (_showStepErrors && !_privacyConsent)
+                const Padding(
+                  padding: EdgeInsets.only(top: 6),
+                  child: Text(
+                    'Please review and accept the privacy notice to continue.',
+                    style: TextStyle(color: AppColors.error, fontSize: 11),
+                  ),
                 ),
-              ),
+            ],
 
             const SizedBox(height: 18),
 
@@ -1079,6 +1262,39 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ),
         ),
         const SizedBox(height: 22),
+
+        if (widget.isResubmit && !hasId) ...[
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+            decoration: BoxDecoration(
+              color: _softBlue,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFBFDBFE)),
+            ),
+            child: const Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.info_outline_rounded,
+                  size: 18,
+                  color: _primaryBlue,
+                ),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Your previously uploaded ID is still on file. Upload a new JPG/PNG photo only if you need to replace it, or tap Continue to keep it.',
+                    style: TextStyle(
+                      color: _brandBlue,
+                      fontSize: 11.5,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+        ],
 
         // Empty dropzone OR Filled preview card
         if (!hasId) _buildIdUploadDropzone() else _buildIdPreviewCard(),
@@ -1169,7 +1385,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
         _buildPrimaryButton(
           label: 'Continue',
-          onPressed: (!hasId || authController.loading) ? null : _continueStep,
+          onPressed: ((!hasId && !widget.isResubmit) || authController.loading)
+              ? null
+              : _continueStep,
         ),
       ],
     );
@@ -1899,7 +2117,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         const SizedBox(height: 14),
 
         _buildPrimaryButton(
-          label: 'Finish setup',
+          label: widget.isResubmit ? 'Resubmit registration' : 'Finish setup',
           loading: authController.loading,
           onPressed: authController.loading ? null : _register,
         ),

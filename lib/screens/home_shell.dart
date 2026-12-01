@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_colors.dart';
 import '../widgets/chatbot_fab.dart';
-import 'community_screen.dart';
+import 'community/community_screen.dart';
 import 'home_screen.dart';
 import 'operations/my_tasks_screen.dart';
 import 'operations_screen.dart';

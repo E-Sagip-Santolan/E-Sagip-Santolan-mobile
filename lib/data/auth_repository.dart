@@ -17,6 +17,10 @@ abstract class AuthRepository {
     Map<String, dynamic> data,
   );
 
+  Future<Map<String, dynamic>> resubmitRegistration(
+    Map<String, dynamic> data,
+  );
+
   /// Returns an error message if [email] is already taken/invalid, or `null` if available.
   Future<String?> checkEmailAvailability(String email);
 }

@@ -31,7 +31,7 @@ class RejectedScreen extends StatelessWidget {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => const RegisterScreen(),
+        builder: (_) => const RegisterScreen(isResubmit: true),
       ),
     );
   }
