@@ -86,6 +86,13 @@ class AuthController extends ChangeNotifier {
     });
   }
 
+  Future<bool> resubmitRegistration(Map<String, dynamic> data) async {
+    await _run(() async {
+      _user = await authRepository.resubmitRegistration(data);
+    });
+    return _error == null;
+  }
+
   Future<String?> checkEmailAvailability(String email) {
     return authRepository.checkEmailAvailability(email);
   }

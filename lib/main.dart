@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import 'data/attendance_controller.dart';
 import 'data/auth_controller.dart';
+import 'data/community_controller.dart';
 import 'data/operations_controller.dart';
 import 'data/repositories.dart';
 import 'screens/auth/auth_gate.dart';
@@ -20,6 +21,9 @@ void main() {
         ),
         ChangeNotifierProvider(
           create: (_) => AttendanceController(attendanceRepository),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => CommunityController(communityRepository),
         ),
       ],
       child: const ESagipApp(),

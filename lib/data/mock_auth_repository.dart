@@ -63,10 +63,29 @@ class MockAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<Map<String, dynamic>> resubmitRegistration(
+    Map<String, dynamic> data,
+  ) async {
+    await Future.delayed(const Duration(milliseconds: 300));
+    if (_currentUser == null) {
+      throw Exception('No logged-in user.');
+    }
+
+    _currentUser = {
+      ..._currentUser!,
+      ...data,
+      'status': 'pending',
+      'rejection_reason': null,
+    };
+
+    return _currentUser!;
+  }
+
+  @override
   Future<String?> checkEmailAvailability(String email) async {
     final normalized = email.trim().toLowerCase();
     if (_registeredEmails.contains(normalized)) {
-      return 'The email has already been taken.';
+      return 'This email is already used.';
     }
     return null;
   }
