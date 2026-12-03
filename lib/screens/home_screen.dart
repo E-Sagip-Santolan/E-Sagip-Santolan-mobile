@@ -842,7 +842,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  '${totalHours.toStringAsFixed(1)} hours',
+                  '${totalHours.toStringAsFixed(2)} hours',
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 24,

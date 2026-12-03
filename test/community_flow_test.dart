@@ -4,14 +4,16 @@ import 'package:esagip_mobile/data/api_client.dart';
 import 'package:esagip_mobile/data/api_community_repository.dart';
 import 'package:esagip_mobile/data/community_controller.dart';
 import 'package:esagip_mobile/data/community_repository.dart';
+import 'package:esagip_mobile/data/guide_controller.dart';
 import 'package:esagip_mobile/data/mock_community_repository.dart';
+import 'package:esagip_mobile/data/mock_guide_repository.dart';
 import 'package:esagip_mobile/data/token_storage.dart';
 import 'package:esagip_mobile/screens/community/community_screen.dart';
 import 'package:esagip_mobile/screens/community/community_widgets.dart';
 import 'package:esagip_mobile/screens/community/emergency_directory_screen.dart';
 import 'package:esagip_mobile/screens/community/evacuation_centers_screen.dart';
-import 'package:esagip_mobile/screens/community/guide_entry_screen.dart';
 import 'package:esagip_mobile/screens/community/preparedness_tips_screen.dart';
+import 'package:esagip_mobile/screens/guide/guide_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -146,10 +148,18 @@ void main() {
         };
 
         final controller = CommunityController(MockCommunityRepository());
+        final guideController = GuideController(MockGuideRepository());
 
         await tester.pumpWidget(
-          ChangeNotifierProvider<CommunityController>.value(
-            value: controller,
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider<CommunityController>.value(
+                value: controller,
+              ),
+              ChangeNotifierProvider<GuideController>.value(
+                value: guideController,
+              ),
+            ],
             child: const MaterialApp(
               key: ValueKey('community_hub_app'),
               home: CommunityScreen(),
@@ -207,23 +217,14 @@ void main() {
         expect(find.text('Santolan Elementary School'), findsOneWidget);
         expect(find.text('Santolan Covered Court'), findsOneWidget);
 
-        // Go back and open Disaster Guide -> topic opens Preparedness Tips
+        // Go back and open Disaster Guide -> opens Phase 7 GuideScreen
         await tester.tap(find.text('Back to Community'));
         await tester.pumpAndSettle();
 
         await tester.tap(find.text('Disaster Guide'));
         await tester.pumpAndSettle();
-        expect(find.text('E-SAGIP ASSISTANT · COMING SOON'), findsOneWidget);
-
-        await tester.tap(
-          find.text('What should I pack in my 72-hour emergency go-bag?'),
-        );
-        await tester.pumpAndSettle();
-        expect(find.text('Preparedness Tips'), findsOneWidget);
-        expect(
-          find.text('Pack a 72-Hour Family Emergency Go-Bag'),
-          findsOneWidget,
-        );
+        expect(find.text('E-Sagip Guide'), findsOneWidget);
+        expect(find.text('What do I do in a flood?'), findsOneWidget);
       },
     );
 
@@ -279,13 +280,16 @@ void main() {
       expect(find.text('No preparedness tips yet'), findsOneWidget);
 
       await tester.pumpWidget(
-        const MaterialApp(
-          key: ValueKey('guide_entry_app'),
-          home: GuideEntryScreen(),
+        ChangeNotifierProvider<GuideController>.value(
+          value: GuideController(MockGuideRepository()),
+          child: const MaterialApp(
+            key: ValueKey('guide_entry_app'),
+            home: GuideScreen(),
+          ),
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Disaster Guide'), findsOneWidget);
+      expect(find.text('E-Sagip Guide'), findsOneWidget);
     });
   });
 

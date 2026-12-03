@@ -1,7 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Floating AI Chatbot button matching the Figma design (`9:58998`).
-/// Placeholder action only — Chatbot page is intentionally not created yet.
+import '../screens/guide/guide_screen.dart';
+
+/// Floating AI Guide button matching the Figma design (`9:58998`).
 class ChatbotFab extends StatelessWidget {
   final VoidCallback? onTap;
 
@@ -15,14 +16,14 @@ class ChatbotFab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: 'E-Sagip AI Assistant',
+      message: 'E-Sagip Guide',
       child: GestureDetector(
         onTap: onTap ??
             () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('E-Sagip AI Assistant is coming soon.'),
-                  duration: Duration(seconds: 2),
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const GuideScreen(),
                 ),
               );
             },
