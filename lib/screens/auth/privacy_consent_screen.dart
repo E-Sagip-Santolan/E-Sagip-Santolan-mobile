@@ -192,6 +192,16 @@ class _PrivacyConsentScreenState extends State<PrivacyConsentScreen> {
                               ? 'Taking part is completely voluntary. You may ask Barangay Santolan BDRRMC to correct or delete your information at any time.'
                               : 'Boluntaryo ang pagsali. Maaari kang humiling na itama o burahin ang iyong impormasyon anumang oras sa Barangay Santolan BDRRMC.',
                         ),
+                        const SizedBox(height: 16),
+
+                        _buildInfoRow(
+                          icon: Icons.smart_toy_outlined,
+                          title: _isEnglish
+                              ? 'E-Sagip Guide AI Assistant'
+                              : 'E-Sagip Guide AI Assistant',
+                          body:
+                              "Answers come from barangay-approved content. In an emergency call 911. Questions to the Guide are processed by Google's Gemini service, and Google may use them to improve its products. Do not type personal details.",
+                        ),
 
                         const Padding(
                           padding: EdgeInsets.symmetric(vertical: 18),

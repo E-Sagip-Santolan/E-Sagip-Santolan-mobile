@@ -1,4 +1,5 @@
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -32,12 +33,14 @@ class ApiClient {
     String endpoint, {
     Map<String, dynamic>? body,
     bool requiresAuth = true,
+    Duration timeout = const Duration(seconds: 70),
   }) async {
     return _send(
       'POST',
       endpoint,
       body: body,
       requiresAuth: requiresAuth,
+      timeout: timeout,
     );
   }
 
@@ -123,6 +126,7 @@ class ApiClient {
     String endpoint, {
     Map<String, dynamic>? body,
     required bool requiresAuth,
+    Duration timeout = const Duration(seconds: 70),
   }) async {
     final baseUrl = normalizedApiBaseUrl;
 
@@ -153,9 +157,7 @@ class ApiClient {
 
       switch (method) {
         case 'GET':
-          response = await _client
-              .get(uri, headers: headers)
-              .timeout(const Duration(seconds: 70));
+          response = await _client.get(uri, headers: headers).timeout(timeout);
           break;
         case 'POST':
           response = await _client
@@ -164,7 +166,7 @@ class ApiClient {
                 headers: headers,
                 body: body == null ? null : jsonEncode(body),
               )
-              .timeout(const Duration(seconds: 70));
+              .timeout(timeout);
           break;
         case 'PUT':
           response = await _client
@@ -173,7 +175,7 @@ class ApiClient {
                 headers: headers,
                 body: body == null ? null : jsonEncode(body),
               )
-              .timeout(const Duration(seconds: 70));
+              .timeout(timeout);
           break;
         default:
           throw ApiException(message: 'Unsupported HTTP method.');
@@ -197,6 +199,10 @@ class ApiClient {
       return decoded;
     } on ApiException {
       rethrow;
+    } on TimeoutException {
+      throw ApiException(
+        message: 'The request timed out. Please try again.',
+      );
     } on FormatException {
       throw ApiException(
         message: 'The server returned an invalid response.',

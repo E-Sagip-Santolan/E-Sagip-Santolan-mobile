@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../data/attendance_controller.dart';
 import '../../data/auth_controller.dart';
 import '../../data/community_controller.dart';
+import '../../data/guide_controller.dart';
 import '../../data/operations_controller.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/skeleton_loader.dart';
@@ -382,7 +383,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             children: [
                               Text(
                                 attendanceController.totalHours
-                                    .toStringAsFixed(1),
+                                    .toStringAsFixed(2),
                                 style: const TextStyle(
                                   color: _darkHeading,
                                   fontSize: 22,
@@ -622,6 +623,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               context.read<OperationsController>().reset();
                               context.read<AttendanceController>().reset();
                               context.read<CommunityController>().reset();
+                              context.read<GuideController>().reset();
                               await context.read<AuthController>().logout();
                             },
                       icon: const Icon(Icons.logout_rounded, size: 19),

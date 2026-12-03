@@ -3,10 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../../data/community_controller.dart';
 import '../../theme/app_colors.dart';
+import '../guide/guide_screen.dart';
 import 'community_widgets.dart';
 import 'emergency_directory_screen.dart';
 import 'evacuation_centers_screen.dart';
-import 'guide_entry_screen.dart';
 import 'preparedness_tips_screen.dart';
 
 class CommunityScreen extends StatefulWidget {
@@ -181,7 +181,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
   void _openGuide() {
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => const GuideEntryScreen()),
+      MaterialPageRoute(builder: (_) => const GuideScreen()),
     );
   }
 
