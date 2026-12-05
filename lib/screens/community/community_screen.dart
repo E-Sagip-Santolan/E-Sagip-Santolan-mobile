@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../data/community_controller.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/chatbot_fab.dart';
 import '../guide/guide_screen.dart';
 import 'community_widgets.dart';
 import 'emergency_directory_screen.dart';
@@ -329,8 +330,9 @@ class _CommunityScreenState extends State<CommunityScreen> {
                           Expanded(
                             child: _buildSectionCard(
                               icon: Icons.smart_toy_outlined,
-                              iconBg: const Color(0xFFF5F3FF),
-                              iconColor: const Color(0xFF7C3AED),
+                              iconBg: const Color(0xFFEFF6FF),
+                              iconColor: _primaryBlue,
+                              customIcon: const ChatbotMascotIcon(size: 36),
                               title: 'Disaster Guide',
                               subtitle: 'AI assistant & checklists',
                               onTap: _openGuide,
@@ -543,6 +545,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
     required IconData icon,
     required Color iconBg,
     required Color iconColor,
+    Widget? customIcon,
     required String title,
     required String subtitle,
     required VoidCallback onTap,
@@ -562,15 +565,18 @@ class _CommunityScreenState extends State<CommunityScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: iconBg,
-                  borderRadius: BorderRadius.circular(10),
+              if (customIcon != null)
+                customIcon
+              else
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: iconBg,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(icon, size: 18, color: iconColor),
                 ),
-                child: Icon(icon, size: 18, color: iconColor),
-              ),
               const SizedBox(height: 8),
               Text(
                 title,

@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../data/auth_controller.dart';
 import '../../data/skills_repository.dart';
 import '../../theme/app_colors.dart';
+import '../../utils/name_capitalization_formatter.dart';
 import '../../widgets/skeleton_loader.dart';
 import 'privacy_consent_screen.dart';
 
@@ -993,6 +994,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
             const SizedBox(height: 6),
             TextFormField(
               controller: _nameController,
+              keyboardType: TextInputType.name,
+              textCapitalization: TextCapitalization.words,
+              inputFormatters: const [NameCapitalizationFormatter()],
               decoration: _inputDecoration(
                 hint: 'Enter your full name',
                 icon: Icons.person_outline_rounded,

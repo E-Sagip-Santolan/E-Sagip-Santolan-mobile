@@ -3,7 +3,15 @@ import 'package:material_ui/material_ui.dart';
 import '../../theme/app_colors.dart';
 
 class PrivacyConsentScreen extends StatefulWidget {
-  const PrivacyConsentScreen({super.key});
+  /// When true, renders a view-only Privacy & Security screen for signed-in
+  /// volunteers (hiding registration copy, consent checkboxes, and
+  /// Accept/Decline buttons).
+  final bool viewOnly;
+
+  const PrivacyConsentScreen({
+    super.key,
+    this.viewOnly = false,
+  });
 
   @override
   State<PrivacyConsentScreen> createState() => _PrivacyConsentScreenState();
@@ -45,7 +53,9 @@ class _PrivacyConsentScreenState extends State<PrivacyConsentScreen> {
                       _buildLogoBrand(),
                       const Spacer(),
                       TextButton.icon(
-                        onPressed: () => Navigator.pop(context, false),
+                        onPressed: () => widget.viewOnly
+                            ? Navigator.pop(context)
+                            : Navigator.pop(context, false),
                         style: TextButton.styleFrom(
                           foregroundColor: AppColors.secondaryText,
                           padding: const EdgeInsets.symmetric(
@@ -55,7 +65,13 @@ class _PrivacyConsentScreenState extends State<PrivacyConsentScreen> {
                         ),
                         icon: const Icon(Icons.arrow_back, size: 16),
                         label: Text(
-                          _isEnglish ? 'Back to login' : 'Bumalik sa login',
+                          widget.viewOnly
+                              ? (_isEnglish
+                                  ? 'Back to profile'
+                                  : 'Bumalik sa profile')
+                              : (_isEnglish
+                                  ? 'Back to login'
+                                  : 'Bumalik sa login'),
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
@@ -85,9 +101,13 @@ class _PrivacyConsentScreenState extends State<PrivacyConsentScreen> {
                   const SizedBox(height: 14),
 
                   Text(
-                    _isEnglish
-                        ? 'DATA PRIVACY & CONSENT'
-                        : 'DATA PRIVACY AT PAHINTULOT',
+                    widget.viewOnly
+                        ? (_isEnglish
+                            ? 'PRIVACY & SECURITY'
+                            : 'PRIVACY AT SEGURIDAD')
+                        : (_isEnglish
+                            ? 'DATA PRIVACY & CONSENT'
+                            : 'DATA PRIVACY AT PAHINTULOT'),
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       color: _primaryBlue,
@@ -99,7 +119,13 @@ class _PrivacyConsentScreenState extends State<PrivacyConsentScreen> {
                   const SizedBox(height: 8),
 
                   Text(
-                    _isEnglish ? 'Before you register' : 'Bago ka magparehistro',
+                    widget.viewOnly
+                        ? (_isEnglish
+                            ? 'Privacy & Security'
+                            : 'Privacy at Seguridad')
+                        : (_isEnglish
+                            ? 'Before you register'
+                            : 'Bago ka magparehistro'),
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       color: _darkHeading,
@@ -208,102 +234,188 @@ class _PrivacyConsentScreenState extends State<PrivacyConsentScreen> {
                           child: Divider(height: 1, color: AppColors.border),
                         ),
 
-                        _buildConsentTile(
-                          value: _confirmResident,
-                          text: _isEnglish
-                              ? 'I confirm that I am at least 18 years old and a resident of Barangay Santolan, Pasig City.'
-                              : 'Kinukumpirma kong ako ay 18 taong gulang pataas at residente ng Barangay Santolan, Pasig City.',
-                          onChanged: (v) =>
-                              setState(() => _confirmResident = v),
-                        ),
-                        const SizedBox(height: 10),
-
-                        _buildConsentTile(
-                          value: _confirmConsent,
-                          text: _isEnglish
-                              ? 'I consent to Barangay Santolan BDRRMC collecting and using my information for E-Sagip volunteer coordination.'
-                              : 'Sumasang-ayon akong kolektahin at gamitin ng Barangay Santolan BDRRMC ang aking impormasyon para sa E-Sagip.',
-                          onChanged: (v) =>
-                              setState(() => _confirmConsent = v),
-                        ),
-                        const SizedBox(height: 10),
-
-                        _buildConsentTile(
-                          value: _confirmVoluntary,
-                          text: _isEnglish
-                              ? 'I understand that volunteering is voluntary and I may request to correct or delete my data at any time.'
-                              : 'Nauunawaan kong boluntaryo ito at maaari kong ipatama o ipabura ang aking datos anumang oras.',
-                          onChanged: (v) =>
-                              setState(() => _confirmVoluntary = v),
-                        ),
-                        const SizedBox(height: 20),
-
-                        // Accept & Continue button
-                        Container(
-                          width: double.infinity,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(14),
-                            boxShadow: _allAccepted
-                                ? [
-                                    BoxShadow(
-                                      color:
-                                          _buttonBlue.withValues(alpha: 0.35),
-                                      blurRadius: 12,
-                                      offset: const Offset(0, 5),
-                                    ),
-                                  ]
-                                : null,
-                          ),
-                          child: FilledButton(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: _buttonBlue,
-                              disabledBackgroundColor: const Color(0xFFCBD5E1),
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
+                        if (widget.viewOnly) ...[
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(13),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFECFDF5),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: const Color(0xFFA7F3D0),
                               ),
                             ),
-                            onPressed: _allAccepted
-                                ? () => Navigator.pop(context, true)
-                                : null,
                             child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  _isEnglish
-                                      ? 'Accept & Continue'
-                                      : 'Sumang-ayon at Magpatuloy',
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
+                                const Padding(
+                                  padding: EdgeInsets.only(top: 1),
+                                  child: Icon(
+                                    Icons.check_circle_outline_rounded,
+                                    size: 18,
+                                    color: Color(0xFF15803D),
                                   ),
                                 ),
-                                const SizedBox(width: 8),
-                                const Icon(Icons.arrow_forward, size: 17),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        _isEnglish
+                                            ? 'Consent on file · Policy v1.0'
+                                            : 'Nakatala ang pahintulot · Policy v1.0',
+                                        style: const TextStyle(
+                                          color: Color(0xFF166534),
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        _isEnglish
+                                            ? 'You accepted this privacy notice when you registered as a Barangay Santolan volunteer.'
+                                            : 'Tinanggap mo ang abisong ito nang magparehistro ka bilang boluntaryo ng Barangay Santolan.',
+                                        style: const TextStyle(
+                                          color: Color(0xFF166534),
+                                          fontSize: 11,
+                                          height: 1.4,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ],
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 12),
-
-                        Center(
-                          child: TextButton(
-                            onPressed: () => Navigator.pop(context, false),
-                            style: TextButton.styleFrom(
-                              foregroundColor: AppColors.secondaryText,
-                            ),
-                            child: Text(
-                              _isEnglish
-                                  ? 'Decline and return to login'
-                                  : 'Tanggihan at bumalik sa login',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
+                          const SizedBox(height: 16),
+                          SizedBox(
+                            width: double.infinity,
+                            height: 46,
+                            child: OutlinedButton.icon(
+                              onPressed: () => Navigator.pop(context),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: _primaryBlue,
+                                side: const BorderSide(
+                                  color: Color(0xFFBFDBFE),
+                                ),
+                                backgroundColor: _softBlue,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                              icon: const Icon(Icons.arrow_back, size: 17),
+                              label: Text(
+                                _isEnglish
+                                    ? 'Back to profile'
+                                    : 'Bumalik sa profile',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
                           ),
-                        ),
+                        ] else ...[
+                          _buildConsentTile(
+                            value: _confirmResident,
+                            text: _isEnglish
+                                ? 'I confirm that I am at least 18 years old and a resident of Barangay Santolan, Pasig City.'
+                                : 'Kinukumpirma kong ako ay 18 taong gulang pataas at residente ng Barangay Santolan, Pasig City.',
+                            onChanged: (v) =>
+                                setState(() => _confirmResident = v),
+                          ),
+                          const SizedBox(height: 10),
+
+                          _buildConsentTile(
+                            value: _confirmConsent,
+                            text: _isEnglish
+                                ? 'I consent to Barangay Santolan BDRRMC collecting and using my information for E-Sagip volunteer coordination.'
+                                : 'Sumasang-ayon akong kolektahin at gamitin ng Barangay Santolan BDRRMC ang aking impormasyon para sa E-Sagip.',
+                            onChanged: (v) =>
+                                setState(() => _confirmConsent = v),
+                          ),
+                          const SizedBox(height: 10),
+
+                          _buildConsentTile(
+                            value: _confirmVoluntary,
+                            text: _isEnglish
+                                ? 'I understand that volunteering is voluntary and I may request to correct or delete my data at any time.'
+                                : 'Nauunawaan kong boluntaryo ito at maaari kong ipatama o ipabura ang aking datos anumang oras.',
+                            onChanged: (v) =>
+                                setState(() => _confirmVoluntary = v),
+                          ),
+                          const SizedBox(height: 20),
+
+                          // Accept & Continue button
+                          Container(
+                            width: double.infinity,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(14),
+                              boxShadow: _allAccepted
+                                  ? [
+                                      BoxShadow(
+                                        color:
+                                            _buttonBlue.withValues(alpha: 0.35),
+                                        blurRadius: 12,
+                                        offset: const Offset(0, 5),
+                                      ),
+                                    ]
+                                  : null,
+                            ),
+                            child: FilledButton(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: _buttonBlue,
+                                disabledBackgroundColor:
+                                    const Color(0xFFCBD5E1),
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                              onPressed: _allAccepted
+                                  ? () => Navigator.pop(context, true)
+                                  : null,
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    _isEnglish
+                                        ? 'Accept & Continue'
+                                        : 'Sumang-ayon at Magpatuloy',
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  const Icon(Icons.arrow_forward, size: 17),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+
+                          Center(
+                            child: TextButton(
+                              onPressed: () => Navigator.pop(context, false),
+                              style: TextButton.styleFrom(
+                                foregroundColor: AppColors.secondaryText,
+                              ),
+                              child: Text(
+                                _isEnglish
+                                    ? 'Decline and return to login'
+                                    : 'Tanggihan at bumalik sa login',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),

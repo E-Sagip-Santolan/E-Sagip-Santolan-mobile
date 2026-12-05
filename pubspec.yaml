@@ -40,6 +40,7 @@ dependencies:
   flutter_secure_storage: ^11.2.0
   image_picker: ^1.2.4
   url_launcher: ^6.3.3
+  flutter_svg: ^2.5.1
 
 dev_dependencies:
   flutter_test:
@@ -65,7 +66,7 @@ flutter:
 
   assets:
     - assets/images/e-sagip_logo.png
-    - assets/images/chatbot_icon.png
+    - assets/images/chatbot_mascot_c.svg
 
 
   fonts:

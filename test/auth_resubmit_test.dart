@@ -7,6 +7,7 @@ import 'package:esagip_mobile/data/auth_controller.dart';
 import 'package:esagip_mobile/data/auth_repository.dart';
 import 'package:esagip_mobile/data/token_storage.dart';
 import 'package:esagip_mobile/screens/auth/rejected_screen.dart';
+import 'package:esagip_mobile/utils/name_capitalization_formatter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -283,5 +284,22 @@ void main() {
         expect(controller.user?['rejection_reason'], isNull);
       },
     );
+
+    test('NameCapitalizationFormatter capitalizes first letter of each word only and keeps cursor', () {
+      const formatter = NameCapitalizationFormatter();
+
+      expect(formatTitleCaseName('marvin soleybar'), 'Marvin Soleybar');
+      expect(formatTitleCaseName('MARVIN SOLEYBAR'), 'Marvin Soleybar');
+      expect(formatTitleCaseName('jUaN dElA cRuZ'), 'Juan Dela Cruz');
+      expect(formatTitleCaseName("anna-marie o'connor"), "Anna-Marie O'Connor");
+
+      const typed = TextEditingValue(
+        text: 'jUAN dELA',
+        selection: TextSelection.collapsed(offset: 4),
+      );
+      final result = formatter.formatEditUpdate(TextEditingValue.empty, typed);
+      expect(result.text, 'Juan Dela');
+      expect(result.selection, const TextSelection.collapsed(offset: 4));
+    });
   });
 }

@@ -595,7 +595,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (_) => const PrivacyConsentScreen(),
+                                builder: (_) =>
+                                    const PrivacyConsentScreen(viewOnly: true),
                               ),
                             );
                           },
