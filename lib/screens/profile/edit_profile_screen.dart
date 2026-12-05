@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../data/auth_controller.dart';
 import '../../theme/app_colors.dart';
+import '../../utils/name_capitalization_formatter.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -189,6 +190,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             const SizedBox(height: 6),
                             TextFormField(
                               controller: _nameController,
+                              keyboardType: TextInputType.name,
+                              textCapitalization: TextCapitalization.words,
+                              inputFormatters: const [
+                                NameCapitalizationFormatter(),
+                              ],
                               decoration: _inputDecoration('Enter your full name'),
                               validator: (value) {
                                 if (value == null || value.trim().isEmpty) {

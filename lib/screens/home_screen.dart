@@ -174,13 +174,19 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 24),
 
                   // Quick actions
-                  const Text(
-                    'Quick actions',
-                    style: TextStyle(
-                      color: _darkHeading,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                    ),
+                  const Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Quick actions',
+                          style: TextStyle(
+                            color: _darkHeading,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 12),
                   Row(
@@ -188,9 +194,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       Expanded(
                         child: _buildQuickAction(
                           icon: Icons.search_rounded,
-                          label: 'Find an\noperation',
-                          bg: const Color(0xFFEFF6FF),
-                          border: const Color(0xFF93C5FD),
+                          title: 'Find operations',
+                          subtitle: 'Browse open drives',
+                          iconBg: const Color(0xFFEFF6FF),
+                          iconBorder: const Color(0xFFBFDBFE),
                           iconColor: _primaryBlue,
                           onTap: () => widget.onNavigateToTab?.call(1),
                         ),
@@ -199,9 +206,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       Expanded(
                         child: _buildQuickAction(
                           icon: Icons.vpn_key_outlined,
-                          label: 'Enter\nduty code',
-                          bg: const Color(0xFFFFF7ED),
-                          border: const Color(0xFFFDBA74),
+                          title: 'Enter duty code',
+                          subtitle: 'Check in on site',
+                          iconBg: const Color(0xFFFFF7ED),
+                          iconBorder: const Color(0xFFFED7AA),
                           iconColor: const Color(0xFFEA580C),
                           onTap: () {
                             Navigator.push(
@@ -213,13 +221,18 @@ class _HomeScreenState extends State<HomeScreen> {
                           },
                         ),
                       ),
-                      const SizedBox(width: 10),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
                       Expanded(
                         child: _buildQuickAction(
                           icon: Icons.campaign_outlined,
-                          label: 'Community\nupdates',
-                          bg: const Color(0xFFECFDF5),
-                          border: const Color(0xFF86EFAC),
+                          title: 'Community',
+                          subtitle: 'Alerts & advisories',
+                          iconBg: const Color(0xFFECFDF5),
+                          iconBorder: const Color(0xFFBBF7D0),
                           iconColor: const Color(0xFF16A34A),
                           onTap: () => widget.onNavigateToTab?.call(3),
                         ),
@@ -228,9 +241,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       Expanded(
                         child: _buildQuickAction(
                           icon: Icons.history_rounded,
-                          label: 'My volunteer\nhistory',
-                          bg: const Color(0xFFF5F3FF),
-                          border: const Color(0xFFC4B5FD),
+                          title: 'Volunteer history',
+                          subtitle: 'Hours & records',
+                          iconBg: const Color(0xFFF5F3FF),
+                          iconBorder: const Color(0xFFDDD6FE),
                           iconColor: const Color(0xFF7C3AED),
                           onTap: () {
                             Navigator.push(
@@ -765,41 +779,90 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildQuickAction({
     required IconData icon,
-    required String label,
-    required Color bg,
-    required Color border,
+    required String title,
+    required String subtitle,
+    required Color iconBg,
+    required Color iconBorder,
     required Color iconColor,
     required VoidCallback onTap,
   }) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(16),
-      onTap: onTap,
+    return Semantics(
+      button: true,
+      label: '$title. $subtitle',
       child: Container(
-        height: 92,
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
         decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: border),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 22, color: iconColor),
-            const SizedBox(height: 8),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: _darkHeading,
-                fontSize: 10.5,
-                fontWeight: FontWeight.w700,
-                height: 1.25,
-              ),
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: AppColors.border),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.035),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
             ),
           ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(18),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            splashColor: iconColor.withValues(alpha: 0.10),
+            highlightColor: iconColor.withValues(alpha: 0.05),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(13),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: iconBg,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: iconBorder),
+                        ),
+                        child: Icon(icon, size: 20, color: iconColor),
+                      ),
+                      const Spacer(),
+                      const Icon(
+                        Icons.arrow_forward_ios_rounded,
+                        size: 12,
+                        color: Color(0xFF94A3B8),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 11),
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: _darkHeading,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      height: 1.2,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppColors.secondaryText,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      height: 1.25,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );

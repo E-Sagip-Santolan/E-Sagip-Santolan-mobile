@@ -86,6 +86,8 @@ void main() {
           find.textContaining('Pack a 72-Hour Family Emergency Go-Bag'),
           findsOneWidget,
         );
+        // Suggested questions remain available after the 1st response
+        expect(find.text('SUGGESTED QUESTIONS'), findsOneWidget);
 
         // 2) Ask urgent "sunog" question -> urgent badge, keyword label, and Call button
         await tester.enterText(find.byType(TextField), 'May sunog dito!');
@@ -98,14 +100,14 @@ void main() {
         expect(find.text('BFP Pasig Fire Station'), findsOneWidget);
 
         // Tap first Call button on contact card -> launches tel: URI
-        await tester.scrollUntilVisible(
-          find.text('Call').first,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
+        await tester.ensureVisible(find.text('Call').first);
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Call').first);
         await tester.pumpAndSettle();
         expect(launchedUris.length, greaterThanOrEqualTo(2));
+
+        // Suggested questions remain visible after the 2nd response
+        expect(find.text('SUGGESTED QUESTIONS'), findsOneWidget);
 
         // 3) Ask unrelated question -> fallback answer with contacts
         await tester.enterText(
@@ -147,6 +149,66 @@ void main() {
       );
       expect(find.text(kGuidePrivacyAndSafetyNote), findsOneWidget);
     });
+
+    testWidgets(
+      'BUG-011: PrivacyConsentScreen(viewOnly: true) shows view-only privacy page without registration consent controls',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            key: const ValueKey('privacy_view_only_app'),
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: Center(
+                  child: TextButton(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              const PrivacyConsentScreen(viewOnly: true),
+                        ),
+                      );
+                    },
+                    child: const Text('Open Privacy'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Open Privacy'));
+        await tester.pumpAndSettle();
+
+        // View-only headings & back button present
+        expect(find.text('Privacy & Security'), findsOneWidget);
+        expect(find.text('Back to profile'), findsWidgets);
+
+        // Registration-only copy & consent controls absent
+        expect(find.text('Before you register'), findsNothing);
+        expect(find.text('Back to login'), findsNothing);
+        expect(find.text('Accept & Continue'), findsNothing);
+        expect(find.text('Decline and return to login'), findsNothing);
+        expect(find.byType(Checkbox), findsNothing);
+
+        // Gemini privacy disclosure and consent-on-file badge remain visible
+        await tester.scrollUntilVisible(
+          find.text(kGuidePrivacyAndSafetyNote),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text(kGuidePrivacyAndSafetyNote), findsOneWidget);
+        expect(find.text('Consent on file · Policy v1.0'), findsOneWidget);
+
+        // Tapping bottom Back to profile button pops cleanly back to the previous screen
+        await tester.ensureVisible(find.text('Back to profile').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Back to profile').last);
+        await tester.pumpAndSettle();
+        expect(find.text('Open Privacy'), findsOneWidget);
+      },
+    );
 
     testWidgets('shows error state with Retry on GuideScreen when request fails',
         (tester) async {
