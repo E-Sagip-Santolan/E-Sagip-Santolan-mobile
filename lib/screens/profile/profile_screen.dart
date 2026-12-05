@@ -153,9 +153,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
             Container(
               color: AppColors.surface,
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
-              child: Row(
+              child: const Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'My Profile',
                       style: TextStyle(
@@ -163,37 +163,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         fontSize: 24,
                         fontWeight: FontWeight.w800,
                       ),
-                    ),
-                  ),
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: AppColors.background,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AppColors.border),
-                    ),
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        const Icon(
-                          Icons.notifications_none_rounded,
-                          size: 22,
-                          color: _darkHeading,
-                        ),
-                        Positioned(
-                          right: 10,
-                          top: 10,
-                          child: Container(
-                            width: 7,
-                            height: 7,
-                            decoration: const BoxDecoration(
-                              color: AppColors.error,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                        ),
-                      ],
                     ),
                   ),
                 ],
