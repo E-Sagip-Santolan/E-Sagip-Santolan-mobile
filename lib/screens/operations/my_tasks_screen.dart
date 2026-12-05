@@ -383,39 +383,7 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 8),
                           ],
-                          Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: AppColors.background,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: AppColors.border),
-                            ),
-                            child: Stack(
-                              alignment: Alignment.center,
-                              children: [
-                                const Icon(
-                                  Icons.notifications_none_rounded,
-                                  size: 21,
-                                  color: _darkHeading,
-                                ),
-                                Positioned(
-                                  right: 9,
-                                  top: 9,
-                                  child: Container(
-                                    width: 7,
-                                    height: 7,
-                                    decoration: const BoxDecoration(
-                                      color: AppColors.error,
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
                         ],
                       ),
                     ),
