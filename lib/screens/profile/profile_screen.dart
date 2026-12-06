@@ -113,6 +113,218 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  Future<void> _showDeactivateAccountDialog(BuildContext context) async {
+    final passwordController = TextEditingController();
+    var obscurePassword = true;
+    var submitting = false;
+    String? inlineError;
+
+    final resultMessage = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) {
+          return Dialog(
+            backgroundColor: AppColors.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF2F2),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0xFFFECACA)),
+                        ),
+                        child: const Icon(
+                          Icons.person_off_outlined,
+                          size: 24,
+                          color: Color(0xFFDC2626),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Deactivate account?',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: _darkHeading,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Deactivating your account cancels any future operation sign-ups and signs you out immediately. You have 60 days to request recovery from Barangay Santolan BDRRMC before personal data is permanently anonymized under RA 10173.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: AppColors.secondaryText,
+                        fontSize: 12,
+                        height: 1.45,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: passwordController,
+                      obscureText: obscurePassword,
+                      enabled: !submitting,
+                      onChanged: (_) {
+                        if (inlineError != null) {
+                          setDialogState(() => inlineError = null);
+                        }
+                      },
+                      decoration: InputDecoration(
+                        labelText: 'Confirm current password',
+                        hintText: 'Enter your password',
+                        errorText: inlineError,
+                        filled: true,
+                        fillColor: AppColors.background,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: AppColors.border),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: AppColors.border),
+                        ),
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            obscurePassword
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
+                            size: 19,
+                            color: _mutedIcon,
+                          ),
+                          onPressed: () => setDialogState(
+                            () => obscurePassword = !obscurePassword,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: submitting
+                                ? null
+                                : () => Navigator.pop(dialogContext),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.secondaryText,
+                              side: const BorderSide(color: AppColors.border),
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            child: const Text(
+                              'Cancel',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: FilledButton(
+                            onPressed: submitting
+                                ? null
+                                : () async {
+                                    final pwd = passwordController.text;
+                                    if (pwd.isEmpty) {
+                                      setDialogState(() {
+                                        inlineError =
+                                            'Please enter your password to confirm.';
+                                      });
+                                      return;
+                                    }
+
+                                    setDialogState(() {
+                                      submitting = true;
+                                      inlineError = null;
+                                    });
+
+                                    final auth = context.read<AuthController>();
+                                    final response =
+                                        await auth.deactivateAccount(pwd);
+
+                                    if (!dialogContext.mounted) return;
+
+                                    if (response == null) {
+                                      setDialogState(() {
+                                        submitting = false;
+                                        inlineError = auth.error ??
+                                            'Unable to deactivate account. Please try again.';
+                                      });
+                                      return;
+                                    }
+
+                                    final msg = response['message']
+                                            ?.toString()
+                                            .trim() ??
+                                        'Account deactivated. You have 60 days to request recovery from BDRRMC.';
+                                    Navigator.pop(dialogContext, msg);
+                                  },
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFFDC2626),
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            child: submitting
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Text(
+                                    'Deactivate',
+                                    style:
+                                        TextStyle(fontWeight: FontWeight.w700),
+                                  ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+
+    passwordController.dispose();
+
+    if (resultMessage != null && context.mounted) {
+      context.read<OperationsController>().reset();
+      context.read<AttendanceController>().reset();
+      context.read<CommunityController>().reset();
+      context.read<GuideController>().reset();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(resultMessage)),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final authController = context.watch<AuthController>();
@@ -570,6 +782,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             );
                           },
                         ),
+                        const Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.border),
+                        _menuTile(
+                          icon: Icons.person_off_outlined,
+                          label: 'Deactivate account',
+                          color: const Color(0xFFDC2626),
+                          onTap: () => _showDeactivateAccountDialog(context),
+                        ),
                       ],
                     ),
                   ),
@@ -656,26 +875,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
     required IconData icon,
     required String label,
     required VoidCallback onTap,
+    Color? color,
   }) {
+    final tint = color ?? _darkHeading;
     return InkWell(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
         child: Row(
           children: [
-            Icon(icon, size: 20, color: _darkHeading),
+            Icon(icon, size: 20, color: tint),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
                 label,
-                style: const TextStyle(
-                  color: _darkHeading,
+                style: TextStyle(
+                  color: tint,
                   fontSize: 13.5,
                   fontWeight: FontWeight.w600,
                 ),
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: _mutedIcon),
+            Icon(Icons.chevron_right_rounded, color: color ?? _mutedIcon),
           ],
         ),
       ),

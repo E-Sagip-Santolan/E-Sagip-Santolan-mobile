@@ -35,6 +35,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   Future<void> _loadAll() async {
     final ops = context.read<OperationsController>();
     final attendance = context.read<AttendanceController>();
+    if (attendance.pendingOfflineCount > 0) {
+      await attendance.syncOfflineQueue();
+    }
     await Future.wait([
       ops.loadMyTasks(),
       attendance.loadHistory(),
@@ -76,13 +79,16 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     }
   }
 
-  Future<void> _handleCheckOut(int operationId) async {
+  Future<void> _handleCheckOut(int operationId, {String? title}) async {
     final controller = context.read<AttendanceController>();
     final ops = context.read<OperationsController>();
-    final success = await controller.checkOut(operationId);
+    final success = await controller.checkOut(
+      operationId,
+      operationTitle: title,
+    );
     if (!mounted) return;
 
-    if (success) {
+    if (success && !controller.lastActionQueuedOffline) {
       await ops.loadMyTasks();
     }
     if (!mounted) return;
@@ -91,7 +97,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       SnackBar(
         content: Text(
           success
-              ? 'Checked out successfully. Waiting for admin confirmation.'
+              ? (controller.lastActionQueuedOffline
+                  ? 'Check-out saved offline — it will sync automatically when you reconnect.'
+                  : 'Checked out — waiting for BDRRMC confirmation. Pull down to refresh.')
               : controller.error ?? 'Unable to check out.',
         ),
       ),
@@ -530,8 +538,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           ? 'Checked in at ${_formatTime(context, checkinAt)} · Pending admin review'
           : '${_formatTime(context, checkinAt)} – ${_formatTime(context, checkoutAt)} · Pending admin review';
       helperText = canCheckOut
-          ? 'Tap Check Out when your shift ends. Hours count once confirmed.'
-          : 'Your check-out is recorded. Hours count once confirmed by BDRRMC.';
+          ? 'Leaving early or shift done? Tap Check Out Now and watch for BDRRMC confirmation.'
+          : (record['pending_sync'] == true
+              ? 'Check-out saved offline — will sync automatically when online.'
+              : 'Checked out — waiting for BDRRMC confirmation. Pull down to refresh.');
       actionButton = canCheckOut
           ? SizedBox(
               width: double.infinity,
@@ -547,7 +557,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                 ),
                 onPressed: isSubmitting
                     ? null
-                    : () => _handleCheckOut(item.operationId),
+                    : () => _handleCheckOut(
+                          item.operationId,
+                          title: item.title,
+                        ),
                 child: isSubmitting
                     ? const SizedBox(
                         width: 18,
@@ -602,7 +615,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           : '';
       primaryMeta = '${timeSpan}Confirmed by BDRRMC Admin';
       helperText =
-          '${hours.toStringAsFixed(2)} volunteer hours added to your Participation History.';
+          "Cleared & Confirmed by BDRRMC — you're all set! ${hours.toStringAsFixed(2)} volunteer hours added to your Participation History.";
       actionButton = SizedBox(
         width: double.infinity,
         height: 46,

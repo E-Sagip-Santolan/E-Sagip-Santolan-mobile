@@ -66,6 +66,9 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
   Future<void> _refreshAll() async {
     final ops = context.read<OperationsController>();
     final attendance = _maybeAttendance(context, listen: false);
+    if (attendance != null && attendance.pendingOfflineCount > 0) {
+      await attendance.syncOfflineQueue();
+    }
     await Future.wait([
       ops.loadMyTasks(),
       if (attendance != null) attendance.loadHistory(),
@@ -85,6 +88,262 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
     if (dt == null) return '--';
     return MaterialLocalizations.of(context)
         .formatTimeOfDay(TimeOfDay.fromDateTime(dt.toLocal()));
+  }
+
+  Map<String, dynamic>? _resolveAttendanceRecord(
+    AttendanceController? attendance,
+    Map<String, dynamic> operation,
+  ) {
+    final opId = operation['id'];
+    if (opId is int && attendance != null) {
+      final fromHistory = attendance.recordForOperation(opId);
+      if (fromHistory != null) return fromHistory;
+    }
+    final embedded = operation['my_attendance'];
+    if (embedded is Map) {
+      return Map<String, dynamic>.from(embedded);
+    }
+    return null;
+  }
+
+  Map<String, dynamic>? _latestTodayConfirmedRecord(
+    AttendanceController? attendance,
+  ) {
+    if (attendance == null || attendance.records.isEmpty) return null;
+    final now = DateTime.now();
+    for (final rec in attendance.records) {
+      if (rec['status']?.toString() != 'confirmed') continue;
+      final rawTs = rec['confirmed_at'] ??
+          rec['checkout_at'] ??
+          rec['checkin_at'] ??
+          rec['operation_starts_at'];
+      final dt = DateTime.tryParse(rawTs?.toString() ?? '')?.toLocal();
+      if (dt != null &&
+          dt.year == now.year &&
+          dt.month == now.month &&
+          dt.day == now.day) {
+        return rec;
+      }
+    }
+    return null;
+  }
+
+  double _recordHours(Map<String, dynamic> record) {
+    final raw = record['hours'];
+    if (raw is num) return raw.toDouble();
+    return double.tryParse(raw?.toString() ?? '') ?? 0.0;
+  }
+
+  Widget _buildAttendanceStatusBanner(
+    BuildContext context, {
+    required Map<String, dynamic> record,
+    required bool isCheckedIn,
+    required bool isCheckedOut,
+    required bool isPendingSync,
+    required String? checkinAt,
+    required String? checkoutAt,
+  }) {
+    final status = record['status']?.toString() ?? 'pending';
+    final hours = _recordHours(record);
+
+    late final Color bg;
+    late final Color border;
+    late final Color iconColor;
+    late final Color titleColor;
+    late final IconData icon;
+    late final String title;
+    late final String subtitle;
+    String? actionLabel;
+
+    if (status == 'confirmed') {
+      bg = const Color(0xFFECFDF5);
+      border = const Color(0xFF86EFAC);
+      iconColor = const Color(0xFF15803D);
+      titleColor = const Color(0xFF166534);
+      icon = Icons.verified_rounded;
+      title = "Cleared & Confirmed by BDRRMC — you're all set!";
+      subtitle = hours > 0
+          ? 'Your ${hours.toStringAsFixed(2)} duty hours have been approved by Barangay Santolan BDRRMC.'
+          : 'Your duty hours have been approved by Barangay Santolan BDRRMC.';
+    } else if (status == 'rejected') {
+      bg = const Color(0xFFFEF2F2);
+      border = const Color(0xFFFECACA);
+      iconColor = const Color(0xFFDC2626);
+      titleColor = const Color(0xFF991B1B);
+      icon = Icons.error_outline_rounded;
+      title = 'Attendance not confirmed';
+      subtitle =
+          'Please contact your BDRRMC coordinator regarding your duty record.';
+    } else if (isPendingSync) {
+      bg = const Color(0xFFFFFBEB);
+      border = const Color(0xFFFDE68A);
+      iconColor = const Color(0xFFB45309);
+      titleColor = const Color(0xFF92400E);
+      icon = Icons.cloud_upload_outlined;
+      title = isCheckedOut
+          ? 'Check-out saved offline — waiting to sync'
+          : 'Check-in saved offline — waiting to sync';
+      subtitle =
+          'Your timestamp is saved on this device and will upload once you reconnect.';
+      actionLabel = 'Sync now';
+    } else if (isCheckedOut) {
+      bg = const Color(0xFFFFFBEB);
+      border = const Color(0xFFFDE68A);
+      iconColor = const Color(0xFFB45309);
+      titleColor = const Color(0xFF92400E);
+      icon = Icons.hourglass_top_rounded;
+      title = 'Checked out — waiting for BDRRMC confirmation';
+      subtitle =
+          'Checked out at ${_formatTime(context, checkoutAt)}. Pull down or tap Refresh to check if an admin has cleared your hours.';
+      actionLabel = 'Refresh status';
+    } else if (isCheckedIn) {
+      bg = const Color(0xFFEFF6FF);
+      border = const Color(0xFFBFDBFE);
+      iconColor = _primaryBlue;
+      titleColor = const Color(0xFF1E3A8A);
+      icon = Icons.verified_user_outlined;
+      title = 'On duty — checked in at ${_formatTime(context, checkinAt)}';
+      subtitle =
+          'Leaving early or finished your shift? Tap Check out below and wait for BDRRMC confirmation.';
+    } else {
+      bg = const Color(0xFFF8FAFC);
+      border = AppColors.border;
+      iconColor = AppColors.secondaryText;
+      titleColor = _darkHeading;
+      icon = Icons.info_outline_rounded;
+      title = AttendanceController.statusLabel(record);
+      subtitle = 'Pull down to refresh your latest attendance status.';
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: border),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(icon, size: 18, color: iconColor),
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    color: titleColor,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    height: 1.3,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    color: titleColor.withValues(alpha: 0.85),
+                    fontSize: 11,
+                    height: 1.38,
+                  ),
+                ),
+                if (actionLabel != null) ...[
+                  const SizedBox(height: 6),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: _refreshAll,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.refresh_rounded,
+                            size: 14,
+                            color: iconColor,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            actionLabel,
+                            style: TextStyle(
+                              color: iconColor,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildClearedTodayBanner(
+    BuildContext context,
+    Map<String, dynamic> record,
+  ) {
+    final opTitle = record['operation_title']?.toString() ?? 'Recent duty';
+    final hours = _recordHours(record);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFECFDF5),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFF86EFAC)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(top: 1),
+            child: Icon(
+              Icons.verified_rounded,
+              size: 20,
+              color: Color(0xFF15803D),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  "Cleared & Confirmed by BDRRMC — you're all set!",
+                  style: TextStyle(
+                    color: Color(0xFF166534),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  '$opTitle · ${hours.toStringAsFixed(2)} duty hours approved by Barangay Santolan BDRRMC.',
+                  style: const TextStyle(
+                    color: Color(0xFF166534),
+                    fontSize: 11.5,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _openCheckIn(Map<String, dynamic> operation) async {
@@ -107,10 +366,13 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
     AttendanceController attendance,
     Map<String, dynamic> operation,
   ) async {
-    final success = await attendance.checkOut(operation['id'] as int);
+    final success = await attendance.checkOut(
+      operation['id'] as int,
+      operationTitle: operation['title']?.toString(),
+    );
     if (!mounted) return;
 
-    if (success) {
+    if (success && !attendance.lastActionQueuedOffline) {
       await context.read<OperationsController>().loadMyTasks();
     }
     if (!mounted) return;
@@ -119,7 +381,9 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
       SnackBar(
         content: Text(
           success
-              ? 'Checked out successfully. Waiting for admin confirmation.'
+              ? (attendance.lastActionQueuedOffline
+                  ? 'Check-out saved offline — it will sync automatically when you reconnect.'
+                  : 'Checked out — waiting for BDRRMC confirmation. Pull down to refresh your status.')
               : attendance.error ?? 'Unable to check out.',
         ),
       ),
@@ -423,6 +687,14 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                       sliver: SliverToBoxAdapter(
                         child: Column(
                           children: [
+                            if (_latestTodayConfirmedRecord(attendance) !=
+                                null) ...[
+                              _buildClearedTodayBanner(
+                                context,
+                                _latestTodayConfirmedRecord(attendance)!,
+                              ),
+                              const SizedBox(height: 14),
+                            ],
                             // Figma 1:4072 Dashed "No active duty" card
                             _buildNoActiveDutyCard(attendance),
                           ],
@@ -614,10 +886,12 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
         startsAt.toLocal().day == DateTime.now().day;
 
     final started = _hasStarted(operation);
-    final record = attendance?.recordForOperation(opId);
+    final record = _resolveAttendanceRecord(attendance, operation);
     final checkinAt = record?['checkin_at']?.toString();
     final checkoutAt = record?['checkout_at']?.toString();
     final attendanceStatus = record?['status']?.toString();
+    final isPendingSync = record?['pending_sync'] == true ||
+        (attendance?.hasPendingOfflineForOperation(opId) ?? false);
     final isCheckedIn = checkinAt != null && checkoutAt == null;
     final isCheckedOut = checkinAt != null && checkoutAt != null;
 
@@ -785,6 +1059,19 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                         ],
                       ),
                       const SizedBox(height: 14),
+
+                      if (record != null) ...[
+                        _buildAttendanceStatusBanner(
+                          context,
+                          record: record,
+                          isCheckedIn: isCheckedIn,
+                          isCheckedOut: isCheckedOut,
+                          isPendingSync: isPendingSync,
+                          checkinAt: checkinAt,
+                          checkoutAt: checkoutAt,
+                        ),
+                        const SizedBox(height: 12),
+                      ],
 
                       // Inner action bar (matches Figma 1:3056 & 1:4323)
                       Container(

@@ -12,10 +12,12 @@ import 'privacy_consent_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
   final bool isResubmit;
+  final SkillsRepository? skillsRepository;
 
   const RegisterScreen({
     super.key,
     this.isResubmit = false,
+    this.skillsRepository,
   });
 
   @override
@@ -32,6 +34,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   static const _darkHeading = Color(0xFF0F172A);
   static const _mutedIcon = Color(0xFF94A3B8);
   static const _maxIdBytes = 5 * 1024 * 1024; // 5 MB
+  static const _idMaxDimension = 1600.0;
+  static const _idImageQuality = 80;
   static const _totalSteps = 4;
 
   final _formKey = GlobalKey<FormState>();
@@ -48,7 +52,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _addressController = TextEditingController();
   final _trainingController = TextEditingController();
 
-  final SkillsRepository _skillsRepository = SkillsRepository();
+  late final SkillsRepository _skillsRepository;
 
   Map<String, List<Skill>> _skillCategories = {};
   final Set<int> _selectedSkills = {};
@@ -79,6 +83,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   void initState() {
     super.initState();
+    _skillsRepository = widget.skillsRepository ?? SkillsRepository();
     _emailFocusNode.addListener(_onEmailFocusChanged);
     _loadSkills();
     if (widget.isResubmit) {
@@ -219,11 +224,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return switch (_currentStep) {
       0 => widget.isResubmit ? fieldsValid : (fieldsValid && _privacyConsent),
       1 => widget.isResubmit ? true : _idImageBytes != null,
-      2 =>
-        fieldsValid &&
-            _birthDate != null &&
-            _livesInBarangay &&
-            _selectedSkills.isNotEmpty,
+      2 => fieldsValid && _birthDate != null && _livesInBarangay,
       3 => _availability != null,
       _ => false,
     };
@@ -291,24 +292,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
     String fileName, {
     String? reportedMime,
   }) {
-    final lowerName = fileName.trim().toLowerCase();
-    final dotIndex = lowerName.lastIndexOf('.');
-    if (dotIndex != -1) {
-      final ext = lowerName.substring(dotIndex);
-      if (ext != '.png' && ext != '.jpg' && ext != '.jpeg') {
-        return null;
-      }
-    }
-
-    final normalizedReported = reportedMime?.trim().toLowerCase();
-    if (normalizedReported != null &&
-        normalizedReported.isNotEmpty &&
-        normalizedReported != 'image/png' &&
-        normalizedReported != 'image/jpeg' &&
-        normalizedReported != 'image/jpg') {
-      return null;
-    }
-
     // Verify actual PNG magic bytes: 89 50 4E 47 0D 0A 1A 0A
     if (bytes.length >= 8 &&
         bytes[0] == 0x89 &&
@@ -319,7 +302,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
         bytes[5] == 0x0A &&
         bytes[6] == 0x1A &&
         bytes[7] == 0x0A) {
-      if (dotIndex != -1 && !lowerName.endsWith('.png')) return null;
       return 'image/png';
     }
 
@@ -328,15 +310,29 @@ class _RegisterScreenState extends State<RegisterScreen> {
         bytes[0] == 0xFF &&
         bytes[1] == 0xD8 &&
         bytes[2] == 0xFF) {
-      if (dotIndex != -1 &&
-          !lowerName.endsWith('.jpg') &&
-          !lowerName.endsWith('.jpeg')) {
-        return null;
-      }
       return 'image/jpeg';
     }
 
     return null;
+  }
+
+  String _normalizedIdFilename(String rawName, String mime) {
+    final trimmed = rawName.trim();
+    final targetExt = mime == 'image/png' ? '.png' : '.jpg';
+    if (trimmed.isEmpty) {
+      return 'valid_id$targetExt';
+    }
+    final dotIndex = trimmed.lastIndexOf('.');
+    final baseName = dotIndex > 0 ? trimmed.substring(0, dotIndex) : trimmed;
+    final lower = trimmed.toLowerCase();
+    if (mime == 'image/png' && lower.endsWith('.png')) {
+      return trimmed;
+    }
+    if (mime == 'image/jpeg' &&
+        (lower.endsWith('.jpg') || lower.endsWith('.jpeg'))) {
+      return trimmed;
+    }
+    return '$baseName$targetExt';
   }
 
   String _formatFileSize(int bytes) {
@@ -363,9 +359,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
     });
 
     try {
-      // Do NOT pass maxWidth/maxHeight/imageQuality so the original file format
-      // and byte size are preserved for strict JPG/PNG and <= 5 MB validation.
-      final picked = await _imagePicker.pickImage(source: source);
+      // Automatically resize and compress camera/gallery photos to a readable
+      // size (~300 KB – 1 MB) before enforcing the 5 MB upload limit.
+      final picked = await _imagePicker.pickImage(
+        source: source,
+        maxWidth: _idMaxDimension,
+        maxHeight: _idMaxDimension,
+        imageQuality: _idImageQuality,
+      );
 
       if (!mounted) return;
 
@@ -414,7 +415,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
       setState(() {
         _idImageBytes = bytes;
-        _idFileName = picked.name;
+        _idFileName = _normalizedIdFilename(picked.name, mime);
         _idMimeType = mime;
         _idError = null;
         _pickingId = false;
@@ -678,7 +679,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         'training': _trainingController.text.trim(),
       'skills': _selectedSkills.toList(),
       'consent': _privacyConsent,
-      'policy_version': '1.0',
+      'policy_version': '1.1',
       if (_idImageBytes != null) ...{
         'valid_id_bytes': _idImageBytes!,
         'valid_id_filename': _idFileName ??
@@ -1841,7 +1842,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
             const SizedBox(height: 16),
 
-            _fieldLabel('Select your skills'),
+            _fieldLabel('Select your skills (optional)'),
             const SizedBox(height: 10),
 
             if (_loadingSkills)
@@ -1850,24 +1851,66 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 child: SkillChipsSkeleton(),
               )
             else if (_skillsError != null)
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _skillsError!,
-                    style: const TextStyle(color: AppColors.error, fontSize: 12),
-                  ),
-                  TextButton(
-                    onPressed: () {
-                      setState(() {
-                        _loadingSkills = true;
-                        _skillsError = null;
-                      });
-                      _loadSkills();
-                    },
-                    child: const Text('Retry'),
-                  ),
-                ],
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.cloud_off_outlined,
+                          size: 16,
+                          color: AppColors.secondaryText,
+                        ),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Skills list could not be loaded right now. Skills are optional — you can continue registering and add them later in your profile.',
+                            style: TextStyle(
+                              color: AppColors.secondaryText,
+                              fontSize: 11.5,
+                              height: 1.4,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      onPressed: () {
+                        setState(() {
+                          _loadingSkills = true;
+                          _skillsError = null;
+                        });
+                        _loadSkills();
+                      },
+                      icon: const Icon(Icons.refresh_rounded, size: 15),
+                      label: const Text(
+                        'Retry loading skills',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               )
             else
               ..._skillCategories.entries.map((entry) {
@@ -1950,15 +1993,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                 );
               }),
-
-            if (_showStepErrors && _selectedSkills.isEmpty)
-              const Padding(
-                padding: EdgeInsets.only(bottom: 8),
-                child: Text(
-                  'Please select at least one skill.',
-                  style: TextStyle(color: AppColors.error, fontSize: 11),
-                ),
-              ),
 
             const SizedBox(height: 12),
 

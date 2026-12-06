@@ -3,12 +3,17 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'api_exception.dart';
+import 'local_cache.dart';
 import 'operations_repository.dart';
 
 class OperationsController extends ChangeNotifier {
   final OperationsRepository _repository;
+  final LocalCache _cache;
 
-  OperationsController(this._repository);
+  OperationsController(
+    this._repository, {
+    LocalCache? cache,
+  }) : _cache = cache ?? LocalCache();
 
   List<Map<String, dynamic>> operations = [];
   List<Map<String, dynamic>> myTasks = [];
@@ -16,6 +21,7 @@ class OperationsController extends ChangeNotifier {
 
   bool isLoading = false;
   bool isWakingServer = false;
+  bool isUsingCachedData = false;
   String? error;
   int? lastStatusCode;
 
@@ -60,6 +66,22 @@ class OperationsController extends ChangeNotifier {
     return e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
   }
 
+  bool _isConnectivityError(Object e) {
+    if (e is ApiException) {
+      return e.statusCode == null || e.statusCode! >= 500;
+    }
+    return e is! StateError;
+  }
+
+  Future<List<Map<String, dynamic>>?> _readCachedList(String key) async {
+    final raw = await _cache.readJson(key);
+    if (raw is! List) return null;
+    return raw
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList();
+  }
+
   Future<void> loadOperations() async {
     isLoading = true;
     isWakingServer = false;
@@ -76,8 +98,21 @@ class OperationsController extends ChangeNotifier {
 
     try {
       operations = await _repository.list();
+      isUsingCachedData = false;
+      await _cache.saveJson(LocalCache.operationsKey, operations);
     } catch (e) {
-      error = _formatError(e);
+      if (_isConnectivityError(e)) {
+        final cached = await _readCachedList(LocalCache.operationsKey);
+        if (cached != null) {
+          operations = cached;
+          isUsingCachedData = true;
+          error = null;
+        } else {
+          error = _formatError(e);
+        }
+      } else {
+        error = _formatError(e);
+      }
     } finally {
       wakeTimer.cancel();
       isLoading = false;
@@ -157,8 +192,21 @@ class OperationsController extends ChangeNotifier {
 
     try {
       myTasks = await _repository.myOperations();
+      isUsingCachedData = false;
+      await _cache.saveJson(LocalCache.myTasksKey, myTasks);
     } catch (e) {
-      error = _formatError(e);
+      if (_isConnectivityError(e)) {
+        final cached = await _readCachedList(LocalCache.myTasksKey);
+        if (cached != null) {
+          myTasks = cached;
+          isUsingCachedData = true;
+          error = null;
+        } else {
+          error = _formatError(e);
+        }
+      } else {
+        error = _formatError(e);
+      }
     } finally {
       isLoading = false;
       isWakingServer = false;
@@ -172,6 +220,7 @@ class OperationsController extends ChangeNotifier {
     selectedOperation = null;
     isLoading = false;
     isWakingServer = false;
+    isUsingCachedData = false;
     error = null;
     lastStatusCode = null;
     notifyListeners();

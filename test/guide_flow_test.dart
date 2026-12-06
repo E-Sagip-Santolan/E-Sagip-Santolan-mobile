@@ -192,14 +192,21 @@ void main() {
         expect(find.text('Decline and return to login'), findsNothing);
         expect(find.byType(Checkbox), findsNothing);
 
-        // Gemini privacy disclosure and consent-on-file badge remain visible
+        // Gemini privacy disclosure, v1.1 notices, and consent-on-file badge remain visible
         await tester.scrollUntilVisible(
           find.text(kGuidePrivacyAndSafetyNote),
           200,
           scrollable: find.byType(Scrollable).first,
         );
         expect(find.text(kGuidePrivacyAndSafetyNote), findsOneWidget);
-        expect(find.text('Consent on file · Policy v1.0'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('Consent on file · Policy v1.1'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('Account lifecycle & 60-day recovery'), findsOneWidget);
+        expect(find.text('Offline local storage'), findsOneWidget);
+        expect(find.text('Consent on file · Policy v1.1'), findsOneWidget);
 
         // Tapping bottom Back to profile button pops cleanly back to the previous screen
         await tester.ensureVisible(find.text('Back to profile').last);

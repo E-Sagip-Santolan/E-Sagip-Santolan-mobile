@@ -9,10 +9,24 @@ class ApiAttendanceRepository implements AttendanceRepository {
       : _apiClient = apiClient ?? ApiClient();
 
   @override
-  Future<Map<String, dynamic>> checkIn(int operationId, String code) async {
+  Future<Map<String, dynamic>> checkIn(
+    int operationId,
+    String code, {
+    bool recordedOffline = false,
+    String? clientRecordedAt,
+  }) async {
+    final body = <String, dynamic>{
+      'code': code.trim(),
+      if (recordedOffline) 'recorded_offline': true,
+      if (recordedOffline &&
+          clientRecordedAt != null &&
+          clientRecordedAt.trim().isNotEmpty)
+        'client_recorded_at': clientRecordedAt.trim(),
+    };
+
     final response = await _apiClient.post(
       'operations/$operationId/checkin',
-      body: {'code': code.trim()},
+      body: body,
     );
 
     final data = response['data'];
@@ -24,9 +38,22 @@ class ApiAttendanceRepository implements AttendanceRepository {
   }
 
   @override
-  Future<Map<String, dynamic>> checkOut(int operationId) async {
+  Future<Map<String, dynamic>> checkOut(
+    int operationId, {
+    bool recordedOffline = false,
+    String? clientCheckoutAt,
+  }) async {
+    final body = recordedOffline
+        ? <String, dynamic>{
+            'recorded_offline': true,
+            if (clientCheckoutAt != null && clientCheckoutAt.trim().isNotEmpty)
+              'client_checkout_at': clientCheckoutAt.trim(),
+          }
+        : null;
+
     final response = await _apiClient.post(
       'operations/$operationId/checkout',
+      body: body,
     );
 
     final data = response['data'];
