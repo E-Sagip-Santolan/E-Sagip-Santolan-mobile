@@ -4,12 +4,14 @@ import 'package:esagip_mobile/data/api_attendance_repository.dart';
 import 'package:esagip_mobile/data/api_client.dart';
 import 'package:esagip_mobile/data/attendance_controller.dart';
 import 'package:esagip_mobile/data/attendance_repository.dart';
+import 'package:esagip_mobile/data/local_cache.dart';
 import 'package:esagip_mobile/data/mock_attendance_repository.dart';
 import 'package:esagip_mobile/data/mock_operations_repository.dart';
 import 'package:esagip_mobile/data/operations_controller.dart';
 import 'package:esagip_mobile/data/token_storage.dart';
 import 'package:esagip_mobile/screens/attendance/attendance_screen.dart';
 import 'package:esagip_mobile/screens/attendance/participation_history_screen.dart';
+import 'package:esagip_mobile/screens/operations/my_tasks_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -31,14 +33,36 @@ class _MemoryTokenStorage implements TokenStorage {
   Future<void> deleteToken() async => token = null;
 }
 
+class _MemoryCacheStorage implements LocalCacheStorage {
+  final Map<String, String> store = {};
+
+  @override
+  Future<void> write(String key, String value) async => store[key] = value;
+
+  @override
+  Future<String?> read(String key) async => store[key];
+
+  @override
+  Future<void> delete(String key) async => store.remove(key);
+}
+
 class _ErrorAttendanceRepository implements AttendanceRepository {
   @override
-  Future<Map<String, dynamic>> checkIn(int operationId, String code) async {
+  Future<Map<String, dynamic>> checkIn(
+    int operationId,
+    String code, {
+    bool recordedOffline = false,
+    String? clientRecordedAt,
+  }) async {
     throw StateError('Check-in not open yet.');
   }
 
   @override
-  Future<Map<String, dynamic>> checkOut(int operationId) async {
+  Future<Map<String, dynamic>> checkOut(
+    int operationId, {
+    bool recordedOffline = false,
+    String? clientCheckoutAt,
+  }) async {
     throw StateError('Unable to check out.');
   }
 
@@ -312,6 +336,189 @@ void main() {
         await controller.loadHistory();
         expect(controller.recordForOperation(7)?['status'], 'confirmed');
         expect(controller.totalHours, 4.5);
+      },
+    );
+
+    test(
+      'queues check-in and check-out offline and syncs FIFO with recorded_offline timestamps when reconnected',
+      () async {
+        final tokenStorage = _MemoryTokenStorage('offline-att-token');
+        final cache = LocalCache(storage: _MemoryCacheStorage());
+        var online = false;
+        Map<String, dynamic>? syncedCheckinBody;
+        Map<String, dynamic>? syncedCheckoutBody;
+
+        final mockHttp = MockClient((request) async {
+          if (!online) {
+            throw Exception('No network connection');
+          }
+          if (request.method == 'POST' &&
+              request.url.path.endsWith('/operations/7/checkin')) {
+            syncedCheckinBody =
+                jsonDecode(request.body) as Map<String, dynamic>;
+            return http.Response(
+              jsonEncode({
+                'data': {
+                  'id': 20,
+                  'signup_id': 30,
+                  'operation_id': 7,
+                  'checkin_at': syncedCheckinBody?['client_recorded_at'],
+                  'checkout_at': null,
+                  'status': 'pending',
+                  'source': 'app',
+                  'recorded_offline': true,
+                  'client_recorded_at':
+                      syncedCheckinBody?['client_recorded_at'],
+                  'client_checkout_at': null,
+                  'synced_at': '2026-12-10T09:15:00+08:00',
+                },
+                'message': 'Checked in successfully.',
+              }),
+              201,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }
+          if (request.method == 'POST' &&
+              request.url.path.endsWith('/operations/7/checkout')) {
+            syncedCheckoutBody =
+                jsonDecode(request.body) as Map<String, dynamic>;
+            return http.Response(
+              jsonEncode({
+                'data': {
+                  'id': 20,
+                  'signup_id': 30,
+                  'operation_id': 7,
+                  'checkin_at': syncedCheckinBody?['client_recorded_at'],
+                  'checkout_at': syncedCheckoutBody?['client_checkout_at'],
+                  'status': 'pending',
+                  'source': 'app',
+                  'hours': 0,
+                  'recorded_offline': true,
+                  'client_recorded_at':
+                      syncedCheckinBody?['client_recorded_at'],
+                  'client_checkout_at':
+                      syncedCheckoutBody?['client_checkout_at'],
+                  'synced_at': '2026-12-10T13:05:00+08:00',
+                },
+                'message': 'Checked out successfully.',
+              }),
+              200,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }
+          if (request.method == 'GET' &&
+              request.url.path.endsWith('/me/attendance')) {
+            return http.Response(
+              jsonEncode({
+                'data': {
+                  'records': [
+                    {
+                      'id': 20,
+                      'operation_id': 7,
+                      'operation_title': 'Community Relief Distribution',
+                      'checkin_at': syncedCheckinBody?['client_recorded_at'],
+                      'checkout_at': syncedCheckoutBody?['client_checkout_at'],
+                      'status': 'pending',
+                      'source': 'app',
+                      'hours': 0,
+                      'recorded_offline': true,
+                    },
+                  ],
+                  'total_hours': 0,
+                },
+                'message': 'OK',
+              }),
+              200,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }
+          return http.Response(jsonEncode({'message': 'Not found.'}), 404);
+        });
+
+        final client = ApiClient(client: mockHttp, tokenStorage: tokenStorage);
+        final controller = AttendanceController(
+          ApiAttendanceRepository(apiClient: client),
+          cache: cache,
+        );
+
+        // 1) Offline check-in queues locally
+        final inOk = await controller.checkIn(7, '482910');
+        expect(inOk, true);
+        expect(controller.lastActionQueuedOffline, true);
+        expect(controller.pendingOfflineCount, 1);
+
+        // 2) Offline check-out queues right behind check-in
+        final outOk = await controller.checkOut(7);
+        expect(outOk, true);
+        expect(controller.lastActionQueuedOffline, true);
+        expect(controller.pendingOfflineCount, 2);
+
+        // 3) Reconnect and sync FIFO
+        online = true;
+        final synced = await controller.syncOfflineQueue();
+        expect(synced, 2);
+        expect(controller.pendingOfflineCount, 0);
+        expect(syncedCheckinBody?['code'], '482910');
+        expect(syncedCheckinBody?['recorded_offline'], true);
+        expect(syncedCheckinBody?['client_recorded_at'], isNotEmpty);
+        expect(syncedCheckoutBody?['recorded_offline'], true);
+        expect(syncedCheckoutBody?['client_checkout_at'], isNotEmpty);
+      },
+    );
+
+    testWidgets(
+      'MyTasksScreen shows clear checkout pending banner and flips to Cleared & Confirmed by BDRRMC once admin confirms',
+      (tester) async {
+        final opsController = OperationsController(
+          MockOperationsRepository(),
+          cache: LocalCache(storage: _MemoryCacheStorage()),
+        );
+        final attendanceController = AttendanceController(
+          MockAttendanceRepository(),
+          cache: LocalCache(storage: _MemoryCacheStorage()),
+        );
+
+        await opsController.signup(1, safetyAcknowledged: true);
+        await attendanceController.checkIn(1, '123456');
+        await attendanceController.checkOut(1);
+
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider<OperationsController>.value(
+                value: opsController,
+              ),
+              ChangeNotifierProvider<AttendanceController>.value(
+                value: attendanceController,
+              ),
+            ],
+            child: const MaterialApp(
+              key: ValueKey('my_tasks_clearance_banner_app'),
+              home: MyTasksScreen(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Checked out — waiting for BDRRMC confirmation'),
+          findsOneWidget,
+        );
+        expect(find.text('Refresh status'), findsOneWidget);
+
+        // Simulate admin confirming attendance -> banner flips to Cleared & Confirmed
+        final rec = attendanceController.recordForOperation(1)!;
+        rec['status'] = 'confirmed';
+        rec['hours'] = 2.25;
+        // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+        attendanceController.notifyListeners();
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text("Cleared & Confirmed by BDRRMC — you're all set!"),
+          findsOneWidget,
+        );
+        expect(find.textContaining('2.25 duty hours'), findsOneWidget);
       },
     );
   });

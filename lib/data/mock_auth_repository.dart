@@ -1,4 +1,5 @@
 
+import 'api_exception.dart';
 import 'auth_repository.dart';
 
 class MockAuthRepository implements AuthRepository {
@@ -47,6 +48,11 @@ class MockAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<Map<String, dynamic>?> cachedUser() async {
+    return _currentUser;
+  }
+
+  @override
   Future<Map<String, dynamic>> updateProfile(
     Map<String, dynamic> data,
   ) async {
@@ -79,6 +85,36 @@ class MockAuthRepository implements AuthRepository {
     };
 
     return _currentUser!;
+  }
+
+  @override
+  Future<Map<String, dynamic>> deactivateAccount(String password) async {
+    await Future.delayed(const Duration(milliseconds: 250));
+    if (password.trim().isEmpty || password == 'wrong') {
+      throw ApiException(
+        message: 'The password you entered is incorrect.',
+        fieldErrors: const {
+          'password': ['The password you entered is incorrect.'],
+        },
+        statusCode: 422,
+      );
+    }
+
+    final id = _currentUser?['id'] ?? 12;
+    final now = DateTime.now();
+    final deadline = now.add(const Duration(days: 60));
+    _currentUser = null;
+
+    return {
+      'data': {
+        'id': id,
+        'deleted_at': now.toUtc().toIso8601String(),
+        'recovery_deadline': deadline.toUtc().toIso8601String(),
+        'cancelled_future_signups': 0,
+      },
+      'message':
+          'Account deactivated. You have 60 days to request recovery from BDRRMC before personal data is permanently anonymized.',
+    };
   }
 
   @override

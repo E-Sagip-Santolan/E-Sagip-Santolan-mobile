@@ -228,6 +228,28 @@ class _PrivacyConsentScreenState extends State<PrivacyConsentScreen> {
                           body:
                               "Answers come from barangay-approved content. In an emergency call 911. Questions to the Guide are processed by Google's Gemini service, and Google may use them to improve its products. Do not type personal details.",
                         ),
+                        const SizedBox(height: 16),
+
+                        _buildInfoRow(
+                          icon: Icons.restore_outlined,
+                          title: _isEnglish
+                              ? 'Account lifecycle & 60-day recovery'
+                              : 'Account lifecycle at 60-day recovery',
+                          body: _isEnglish
+                              ? 'You may deactivate your account anytime from Profile. Deactivated accounts have a 60-day recovery window through Barangay Santolan BDRRMC before personal data is permanently anonymized under RA 10173. Inactive accounts may be archived after 12 months.'
+                              : 'Maaari mong i-deactivate ang iyong account anumang oras sa Profile. May 60 araw kang palugit sa Barangay Santolan BDRRMC upang maibalik ito bago tuluyang i-anonymize ang personal na datos sa ilalim ng RA 10173.',
+                        ),
+                        const SizedBox(height: 16),
+
+                        _buildInfoRow(
+                          icon: Icons.offline_pin_outlined,
+                          title: _isEnglish
+                              ? 'Offline local storage'
+                              : 'Offline local storage',
+                          body: _isEnglish
+                              ? 'Active tasks, emergency contacts, evacuation centers, preparedness tips, and offline check-in/out records are temporarily saved on your device so you can keep using E-Sagip without signal and sync when reconnected.'
+                              : 'Ang mga aktibong gawain, emergency contacts, evacuation centers, preparedness tips, at offline check-in/out ay pansamantalang sine-save sa iyong device upang magamit kahit walang signal at ma-sync pagbalik ng koneksyon.',
+                        ),
 
                         const Padding(
                           padding: EdgeInsets.symmetric(vertical: 18),
@@ -264,8 +286,8 @@ class _PrivacyConsentScreenState extends State<PrivacyConsentScreen> {
                                     children: [
                                       Text(
                                         _isEnglish
-                                            ? 'Consent on file · Policy v1.0'
-                                            : 'Nakatala ang pahintulot · Policy v1.0',
+                                            ? 'Consent on file · Policy v1.1'
+                                            : 'Nakatala ang pahintulot · Policy v1.1',
                                         style: const TextStyle(
                                           color: Color(0xFF166534),
                                           fontSize: 12,
@@ -457,8 +479,8 @@ class _PrivacyConsentScreenState extends State<PrivacyConsentScreen> {
                               const SizedBox(height: 3),
                               Text(
                                 _isEnglish
-                                    ? 'Policy v1.0 · Contact Barangay Santolan BDRRMC anytime to correct or delete your volunteer records.'
-                                    : 'Policy v1.0 · Makipag-ugnayan sa Barangay Santolan BDRRMC anumang oras upang itama o burahin ang iyong datos.',
+                                    ? 'Policy v1.1 · Contact Barangay Santolan BDRRMC anytime to correct, restore (within 60 days), or delete your volunteer records.'
+                                    : 'Policy v1.1 · Makipag-ugnayan sa Barangay Santolan BDRRMC anumang oras upang itama, ibalik (sa loob ng 60 araw), o burahin ang iyong datos.',
                                 style: const TextStyle(
                                   color: AppColors.secondaryText,
                                   fontSize: 10.5,

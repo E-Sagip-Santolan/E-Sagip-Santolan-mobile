@@ -54,7 +54,11 @@ class _CheckInScreenState extends State<CheckInScreen> {
     setState(() => _errorMessage = null);
 
     final controller = context.read<AttendanceController>();
-    final success = await controller.checkIn(widget.operationId, code);
+    final success = await controller.checkIn(
+      widget.operationId,
+      code,
+      operationTitle: widget.operationTitle,
+    );
 
     if (!mounted) return;
 
@@ -66,17 +70,125 @@ class _CheckInScreenState extends State<CheckInScreen> {
     }
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Checked in successfully. Waiting for admin confirmation.'),
+      SnackBar(
+        content: Text(
+          controller.lastActionQueuedOffline
+              ? 'Check-in saved offline — it will sync automatically when you reconnect.'
+              : 'Checked in! Tap Check out when you leave early or finish, then watch your task banner for BDRRMC confirmation.',
+        ),
       ),
     );
     Navigator.pop(context, true);
+  }
+
+  Widget _buildExistingStatusBanner(Map<String, dynamic> record) {
+    final status = record['status']?.toString() ?? 'pending';
+    final hasCheckout = record['checkout_at'] != null;
+    final isPendingSync = record['pending_sync'] == true;
+    final rawHours = record['hours'];
+    final hours = rawHours is num
+        ? rawHours.toDouble()
+        : double.tryParse(rawHours?.toString() ?? '') ?? 0.0;
+
+    late final Color bg;
+    late final Color border;
+    late final Color fg;
+    late final IconData icon;
+    late final String title;
+    late final String body;
+
+    if (status == 'confirmed') {
+      bg = const Color(0xFFECFDF5);
+      border = const Color(0xFF86EFAC);
+      fg = const Color(0xFF166534);
+      icon = Icons.verified_rounded;
+      title = "Cleared & Confirmed by BDRRMC — you're all set!";
+      body = hours > 0
+          ? 'Your ${hours.toStringAsFixed(2)} duty hours have been approved by Barangay Santolan BDRRMC.'
+          : 'Your duty hours have been approved by Barangay Santolan BDRRMC.';
+    } else if (status == 'rejected') {
+      bg = const Color(0xFFFEF2F2);
+      border = const Color(0xFFFECACA);
+      fg = const Color(0xFF991B1B);
+      icon = Icons.error_outline_rounded;
+      title = 'Attendance not confirmed';
+      body = 'Please check with your BDRRMC coordinator about your duty record.';
+    } else if (isPendingSync) {
+      bg = const Color(0xFFFFFBEB);
+      border = const Color(0xFFFDE68A);
+      fg = const Color(0xFF92400E);
+      icon = Icons.cloud_upload_outlined;
+      title = hasCheckout
+          ? 'Check-out saved offline — waiting to sync'
+          : 'Check-in saved offline — waiting to sync';
+      body = 'Your attendance timestamp is saved on this device and will upload once online.';
+    } else if (hasCheckout) {
+      bg = const Color(0xFFFFFBEB);
+      border = const Color(0xFFFDE68A);
+      fg = const Color(0xFF92400E);
+      icon = Icons.hourglass_top_rounded;
+      title = 'Checked out — waiting for BDRRMC confirmation';
+      body =
+          'Your check-out has been logged. Check your active task banner after refreshing to see when an admin clears your hours.';
+    } else {
+      bg = _infoBg;
+      border = _infoBorder;
+      fg = const Color(0xFF1E3A8A);
+      icon = Icons.verified_user_outlined;
+      title = 'You are already checked in';
+      body =
+          'Return to My Tasks and tap Check out when you leave early or complete your shift.';
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: border),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(icon, size: 18, color: fg),
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    color: fg,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  body,
+                  style: TextStyle(
+                    color: fg.withValues(alpha: 0.85),
+                    fontSize: 11,
+                    height: 1.38,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<AttendanceController>();
     final isSubmitting = controller.isSubmitting;
+    final existingRecord = controller.recordForOperation(widget.operationId);
 
     return Scaffold(
       backgroundColor: _backdropColor,
@@ -177,6 +289,11 @@ class _CheckInScreenState extends State<CheckInScreen> {
                           ),
                           const SizedBox(height: 16),
 
+                          if (existingRecord != null) ...[
+                            _buildExistingStatusBanner(existingRecord),
+                            const SizedBox(height: 14),
+                          ],
+
                           // Coordinator-issued code info card
                           Container(
                             padding: const EdgeInsets.symmetric(
@@ -219,10 +336,10 @@ class _CheckInScreenState extends State<CheckInScreen> {
                                       ),
                                       SizedBox(height: 2),
                                       Text(
-                                        'Codes are unique to each operation and attendance period.',
+                                        'Need to leave early? Tap Check out on My Tasks and watch the status banner for BDRRMC confirmation.',
                                         style: TextStyle(
                                           color: AppColors.secondaryText,
-                                          fontSize: 10,
+                                          fontSize: 10.5,
                                           height: 1.35,
                                         ),
                                       ),

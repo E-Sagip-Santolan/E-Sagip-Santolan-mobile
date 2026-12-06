@@ -5,7 +5,10 @@ import 'package:esagip_mobile/data/api_auth_repository.dart';
 import 'package:esagip_mobile/data/api_client.dart';
 import 'package:esagip_mobile/data/auth_controller.dart';
 import 'package:esagip_mobile/data/auth_repository.dart';
+import 'package:esagip_mobile/data/local_cache.dart';
+import 'package:esagip_mobile/data/skills_repository.dart';
 import 'package:esagip_mobile/data/token_storage.dart';
+import 'package:esagip_mobile/screens/auth/register_screen.dart';
 import 'package:esagip_mobile/screens/auth/rejected_screen.dart';
 import 'package:esagip_mobile/utils/name_capitalization_formatter.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,6 +32,29 @@ class _MemoryTokenStorage implements TokenStorage {
   Future<void> deleteToken() async => token = null;
 }
 
+class _MemoryCacheStorage implements LocalCacheStorage {
+  final Map<String, String> store = {};
+
+  @override
+  Future<void> write(String key, String value) async => store[key] = value;
+
+  @override
+  Future<String?> read(String key) async => store[key];
+
+  @override
+  Future<void> delete(String key) async => store.remove(key);
+}
+
+class _OfflineSkillsRepository extends SkillsRepository {
+  _OfflineSkillsRepository()
+      : super(cache: LocalCache(storage: _MemoryCacheStorage()));
+
+  @override
+  Future<Map<String, List<Skill>>> getSkillsByCategory() async {
+    throw StateError('No internet connection.');
+  }
+}
+
 class _StubResubmitAuthRepository implements AuthRepository {
   Map<String, dynamic>? currentUser;
   int checkEmailCalls = 0;
@@ -49,6 +75,15 @@ class _StubResubmitAuthRepository implements AuthRepository {
 
   @override
   Future<Map<String, dynamic>?> me() async => currentUser;
+
+  @override
+  Future<Map<String, dynamic>?> cachedUser() async => currentUser;
+
+  @override
+  Future<Map<String, dynamic>> deactivateAccount(String password) async {
+    currentUser = null;
+    return {'data': {}, 'message': 'Account deactivated.'};
+  }
 
   @override
   Future<Map<String, dynamic>> register(Map<String, dynamic> data) async =>
@@ -300,6 +335,218 @@ void main() {
       final result = formatter.formatEditUpdate(TextEditingValue.empty, typed);
       expect(result.text, 'Juan Dela');
       expect(result.selection, const TextSelection.collapsed(offset: 4));
+    });
+
+    test('SkillsRepository caches fetched skills locally and serves them when offline', () async {
+      SkillsRepository.clearMemoryCache();
+      final cacheStorage = _MemoryCacheStorage();
+      var online = true;
+
+      final mockHttp = MockClient((request) async {
+        if (!online) {
+          throw Exception('Network unreachable');
+        }
+        return http.Response(
+          jsonEncode({
+            'data': [
+              {'id': 1, 'name': 'First Aid', 'category': 'Medical'},
+              {'id': 2, 'name': 'Cooking', 'category': 'Relief Operations'},
+            ],
+            'message': 'OK',
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+
+      final repo = SkillsRepository(
+        apiClient: ApiClient(client: mockHttp, tokenStorage: _MemoryTokenStorage()),
+        cache: LocalCache(storage: cacheStorage),
+      );
+
+      final loaded = await repo.getSkillsByCategory();
+      expect(loaded['Medical']?.first.name, 'First Aid');
+      expect(cacheStorage.store[LocalCache.skillsKey], isNotNull);
+
+      SkillsRepository.clearMemoryCache();
+      online = false;
+      final offlineLoaded = await repo.getSkillsByCategory();
+      expect(offlineLoaded['Medical']?.first.name, 'First Aid');
+      expect(offlineLoaded['Relief Operations']?.first.name, 'Cooking');
+    });
+
+    testWidgets(
+      'RegisterScreen allows continuing Step 3 without skills when offline and hides required-skill error',
+      (tester) async {
+        final stubRepo = _StubResubmitAuthRepository({
+          'id': 15,
+          'name': 'Maria Santos',
+          'email': 'maria@example.com',
+          'status': 'rejected',
+          'contact_number': '09171234567',
+          'address_area': 'Zone 2, Santolan',
+          'birthdate': '1999-03-10',
+          'is_resident': true,
+          'skills': [],
+        });
+        final controller = AuthController(stubRepo);
+        await controller.initialize();
+
+        await tester.pumpWidget(
+          ChangeNotifierProvider<AuthController>.value(
+            value: controller,
+            child: MaterialApp(
+              key: const ValueKey('offline_skills_register_app'),
+              home: RegisterScreen(
+                isResubmit: true,
+                skillsRepository: _OfflineSkillsRepository(),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Step 1 -> Step 2
+        await tester.scrollUntilVisible(
+          find.text('Continue'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(find.text('Continue'));
+        await tester.pumpAndSettle();
+
+        // Step 2 -> Step 3
+        await tester.scrollUntilVisible(
+          find.text('Continue'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(find.text('Continue'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Select your skills (optional)'), findsOneWidget);
+        expect(find.text('Please select at least one skill.'), findsNothing);
+
+        // Step 3 -> Step 4 succeeds with 0 skills selected while offline
+        await tester.scrollUntilVisible(
+          find.text('Continue'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(find.text('Continue'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Please select at least one skill.'), findsNothing);
+        expect(find.text('Resubmit registration'), findsOneWidget);
+      },
+    );
+
+    test('AuthController stays logged in offline with cached user and deactivateAccount calls POST /api/me/deactivate', () async {
+      final tokenStorage = _MemoryTokenStorage('offline-user-token');
+      final cacheStorage = _MemoryCacheStorage();
+      final cache = LocalCache(storage: cacheStorage);
+      var online = true;
+      String? deactivatePath;
+      Map<String, dynamic>? deactivateBody;
+
+      final mockHttp = MockClient((request) async {
+        if (!online) {
+          throw Exception('No internet');
+        }
+        if (request.method == 'GET' && request.url.path.endsWith('/me')) {
+          return http.Response(
+            jsonEncode({
+              'data': {
+                'id': 12,
+                'name': 'Juan Dela Cruz',
+                'email': 'juan@example.com',
+                'role': 'volunteer',
+                'status': 'approved',
+                'is_active': true,
+                'profile': {
+                  'contact_number': '09171234567',
+                  'address_area': 'Zone 1, Santolan',
+                  'birthdate': '2000-05-14',
+                  'is_resident': true,
+                  'availability': 'available',
+                  'skills': [],
+                },
+              },
+              'message': 'OK',
+            }),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        if (request.method == 'POST' &&
+            request.url.path.endsWith('/me/deactivate')) {
+          deactivatePath = request.url.path;
+          deactivateBody = jsonDecode(request.body) as Map<String, dynamic>;
+          if (deactivateBody?['password'] != 'Password123') {
+            return http.Response(
+              jsonEncode({
+                'message': 'The given data was invalid.',
+                'errors': {
+                  'password': ['The provided password is incorrect.'],
+                },
+              }),
+              422,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }
+          return http.Response(
+            jsonEncode({
+              'data': {
+                'id': 12,
+                'deleted_at': '2026-12-06T16:10:00+00:00',
+                'recovery_deadline': '2027-02-04T16:10:00+00:00',
+                'cancelled_future_signups': 1,
+              },
+              'message':
+                  'Account deactivated. You have 60 days to request recovery from BDRRMC before personal data is permanently anonymized.',
+            }),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        return http.Response(jsonEncode({'message': 'Not found.'}), 404);
+      });
+
+      final repo = ApiAuthRepository(
+        apiClient: ApiClient(client: mockHttp, tokenStorage: tokenStorage),
+        tokenStorage: tokenStorage,
+        cache: cache,
+      );
+
+      // 1) Online initialize caches user
+      final onlineController = AuthController(repo);
+      await onlineController.initialize();
+      expect(onlineController.isLoggedIn, true);
+      expect(onlineController.isOfflineMode, false);
+
+      // 2) Restart app while offline -> stays logged in using cached user!
+      online = false;
+      final offlineController = AuthController(repo);
+      await offlineController.initialize();
+      expect(offlineController.initialized, true);
+      expect(offlineController.isLoggedIn, true);
+      expect(offlineController.isOfflineMode, true);
+      expect(offlineController.user?['name'], 'Juan Dela Cruz');
+
+      // 3) Back online -> wrong password fails with 422 without logging out
+      online = true;
+      final wrongResult = await offlineController.deactivateAccount('WrongPass');
+      expect(wrongResult, isNull);
+      expect(offlineController.error, 'The provided password is incorrect.');
+      expect(offlineController.isLoggedIn, true);
+
+      // 4) Correct password -> deactivates, clears token & user
+      final okResult = await offlineController.deactivateAccount('Password123');
+      expect(okResult, isNotNull);
+      expect(deactivatePath, endsWith('/me/deactivate'));
+      expect(deactivateBody, {'password': 'Password123'});
+      expect(offlineController.isLoggedIn, false);
+      expect(tokenStorage.token, isNull);
     });
   });
 }

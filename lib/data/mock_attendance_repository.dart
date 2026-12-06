@@ -52,7 +52,12 @@ class MockAttendanceRepository implements AttendanceRepository {
   };
 
   @override
-  Future<Map<String, dynamic>> checkIn(int operationId, String code) async {
+  Future<Map<String, dynamic>> checkIn(
+    int operationId,
+    String code, {
+    bool recordedOffline = false,
+    String? clientRecordedAt,
+  }) async {
     final trimmedCode = code.trim();
 
     if (trimmedCode.length != 6 || !RegExp(r'^\d{6}$').hasMatch(trimmedCode)) {
@@ -68,6 +73,13 @@ class MockAttendanceRepository implements AttendanceRepository {
     final existingIndex =
         _records.indexWhere((r) => r['operation_id'] == operationId);
     if (existingIndex != -1) {
+      final existing = _records[existingIndex];
+      if (recordedOffline &&
+          clientRecordedAt != null &&
+          existing['client_recorded_at'] == clientRecordedAt &&
+          trimmedCode == validMockCode) {
+        return Map<String, dynamic>.from(existing);
+      }
       throw ApiException(
         message: 'You have already checked in for this operation.',
         statusCode: 409,
@@ -85,6 +97,10 @@ class MockAttendanceRepository implements AttendanceRepository {
     }
 
     final now = DateTime.now();
+    final effectiveCheckin =
+        (recordedOffline && clientRecordedAt != null)
+            ? clientRecordedAt
+            : now.toIso8601String();
     final record = <String, dynamic>{
       'id': _nextId++,
       'signup_id': operationId * 10,
@@ -92,11 +108,15 @@ class MockAttendanceRepository implements AttendanceRepository {
       'operation_title':
           _mockOperationTitles[operationId] ?? 'Operation #$operationId',
       'operation_starts_at': now.toIso8601String(),
-      'checkin_at': now.toIso8601String(),
+      'checkin_at': effectiveCheckin,
       'checkout_at': null,
       'status': 'pending',
       'source': 'app',
       'hours': 0.0,
+      'recorded_offline': recordedOffline,
+      'client_recorded_at': recordedOffline ? clientRecordedAt : null,
+      'client_checkout_at': null,
+      'synced_at': recordedOffline ? now.toIso8601String() : null,
     };
 
     _records.insert(0, record);
@@ -104,7 +124,11 @@ class MockAttendanceRepository implements AttendanceRepository {
   }
 
   @override
-  Future<Map<String, dynamic>> checkOut(int operationId) async {
+  Future<Map<String, dynamic>> checkOut(
+    int operationId, {
+    bool recordedOffline = false,
+    String? clientCheckoutAt,
+  }) async {
     final index = _records.indexWhere((r) => r['operation_id'] == operationId);
     if (index == -1) {
       throw ApiException(
@@ -115,14 +139,28 @@ class MockAttendanceRepository implements AttendanceRepository {
 
     final record = _records[index];
     if (record['checkout_at'] != null) {
+      if (recordedOffline &&
+          clientCheckoutAt != null &&
+          record['client_checkout_at'] == clientCheckoutAt) {
+        return Map<String, dynamic>.from(record);
+      }
       throw ApiException(
         message: 'You have already checked out of this operation.',
         statusCode: 409,
       );
     }
 
-    record['checkout_at'] = DateTime.now().toIso8601String();
+    final now = DateTime.now();
+    record['checkout_at'] =
+        (recordedOffline && clientCheckoutAt != null)
+            ? clientCheckoutAt
+            : now.toIso8601String();
     record['hours'] = 0.0;
+    if (recordedOffline) {
+      record['recorded_offline'] = true;
+      record['client_checkout_at'] = clientCheckoutAt;
+      record['synced_at'] = now.toIso8601String();
+    }
 
     return Map<String, dynamic>.from(record);
   }

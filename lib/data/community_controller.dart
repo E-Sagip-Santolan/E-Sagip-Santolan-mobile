@@ -4,11 +4,16 @@ import 'package:flutter/foundation.dart';
 
 import 'api_exception.dart';
 import 'community_repository.dart';
+import 'local_cache.dart';
 
 class CommunityController extends ChangeNotifier {
   final CommunityRepository _repository;
+  final LocalCache _cache;
 
-  CommunityController(this._repository);
+  CommunityController(
+    this._repository, {
+    LocalCache? cache,
+  }) : _cache = cache ?? LocalCache();
 
   List<Map<String, dynamic>> items = [];
   List<Map<String, dynamic>> evacuationCenters = [];
@@ -20,6 +25,7 @@ class CommunityController extends ChangeNotifier {
   bool isLoadingContacts = false;
   bool isLoadingTips = false;
   bool isWakingServer = false;
+  bool isUsingCachedData = false;
 
   String? itemsError;
   String? centersError;
@@ -107,6 +113,22 @@ class CommunityController extends ChangeNotifier {
     ]);
   }
 
+  bool _isConnectivityError(Object e) {
+    if (e is ApiException) {
+      return e.statusCode == null || e.statusCode! >= 500;
+    }
+    return e is! StateError;
+  }
+
+  Future<List<Map<String, dynamic>>?> _readCachedList(String key) async {
+    final raw = await _cache.readJson(key);
+    if (raw is! List) return null;
+    return raw
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
+
   Future<void> loadItems({String? type}) async {
     isLoadingItems = true;
     itemsError = null;
@@ -118,8 +140,23 @@ class CommunityController extends ChangeNotifier {
     try {
       final result = await _repository.items(type: type);
       items = _sortedPublished(result);
+      isUsingCachedData = false;
+      if (type == null || type.trim().isEmpty) {
+        await _cache.saveJson(LocalCache.communityItemsKey, items);
+      }
     } catch (e) {
-      itemsError = _formatError(e);
+      if (_isConnectivityError(e)) {
+        final cached = await _readCachedList(LocalCache.communityItemsKey);
+        if (cached != null && cached.isNotEmpty) {
+          items = _sortedPublished(cached);
+          isUsingCachedData = true;
+          itemsError = null;
+        } else {
+          itemsError = _formatError(e);
+        }
+      } else {
+        itemsError = _formatError(e);
+      }
     } finally {
       wakeTimer.cancel();
       isLoadingItems = false;
@@ -138,8 +175,24 @@ class CommunityController extends ChangeNotifier {
 
     try {
       evacuationCenters = await _repository.evacuationCenters();
+      isUsingCachedData = false;
+      await _cache.saveJson(
+        LocalCache.evacuationCentersKey,
+        evacuationCenters,
+      );
     } catch (e) {
-      centersError = _formatError(e);
+      if (_isConnectivityError(e)) {
+        final cached = await _readCachedList(LocalCache.evacuationCentersKey);
+        if (cached != null && cached.isNotEmpty) {
+          evacuationCenters = cached;
+          isUsingCachedData = true;
+          centersError = null;
+        } else {
+          centersError = _formatError(e);
+        }
+      } else {
+        centersError = _formatError(e);
+      }
     } finally {
       wakeTimer.cancel();
       isLoadingCenters = false;
@@ -158,8 +211,24 @@ class CommunityController extends ChangeNotifier {
 
     try {
       emergencyContacts = await _repository.emergencyContacts();
+      isUsingCachedData = false;
+      await _cache.saveJson(
+        LocalCache.emergencyContactsKey,
+        emergencyContacts,
+      );
     } catch (e) {
-      contactsError = _formatError(e);
+      if (_isConnectivityError(e)) {
+        final cached = await _readCachedList(LocalCache.emergencyContactsKey);
+        if (cached != null && cached.isNotEmpty) {
+          emergencyContacts = cached;
+          isUsingCachedData = true;
+          contactsError = null;
+        } else {
+          contactsError = _formatError(e);
+        }
+      } else {
+        contactsError = _formatError(e);
+      }
     } finally {
       wakeTimer.cancel();
       isLoadingContacts = false;
@@ -178,8 +247,21 @@ class CommunityController extends ChangeNotifier {
 
     try {
       tips = await _repository.tips();
+      isUsingCachedData = false;
+      await _cache.saveJson(LocalCache.preparednessTipsKey, tips);
     } catch (e) {
-      tipsError = _formatError(e);
+      if (_isConnectivityError(e)) {
+        final cached = await _readCachedList(LocalCache.preparednessTipsKey);
+        if (cached != null && cached.isNotEmpty) {
+          tips = cached;
+          isUsingCachedData = true;
+          tipsError = null;
+        } else {
+          tipsError = _formatError(e);
+        }
+      } else {
+        tipsError = _formatError(e);
+      }
     } finally {
       wakeTimer.cancel();
       isLoadingTips = false;
@@ -207,6 +289,7 @@ class CommunityController extends ChangeNotifier {
     isLoadingContacts = false;
     isLoadingTips = false;
     isWakingServer = false;
+    isUsingCachedData = false;
     itemsError = null;
     centersError = null;
     contactsError = null;

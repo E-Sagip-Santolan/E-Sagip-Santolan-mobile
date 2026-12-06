@@ -6,17 +6,21 @@ import 'package:http/http.dart' as http;
 import 'api_client.dart';
 import 'api_exception.dart';
 import 'auth_repository.dart';
+import 'local_cache.dart';
 import 'token_storage.dart';
 
 class ApiAuthRepository implements AuthRepository {
   final ApiClient _apiClient;
   final TokenStorage _tokenStorage;
+  final LocalCache _cache;
 
   ApiAuthRepository({
     ApiClient? apiClient,
     TokenStorage? tokenStorage,
+    LocalCache? cache,
   })  : _apiClient = apiClient ?? ApiClient(),
-        _tokenStorage = tokenStorage ?? TokenStorage();
+        _tokenStorage = tokenStorage ?? TokenStorage(),
+        _cache = cache ?? LocalCache();
 
   Map<String, dynamic> _extractUser(Map<String, dynamic> response) {
     final data = response['data'] as Map<String, dynamic>? ?? {};
@@ -61,7 +65,9 @@ class ApiAuthRepository implements AuthRepository {
       // Fall back to basic user payload returned by login/register if /me fails.
     }
 
-    return _extractUser(response);
+    final fallback = _extractUser(response);
+    await _cache.saveJson(LocalCache.userKey, fallback);
+    return fallback;
   }
 
   Map<String, String> _buildMultipartFields(Map<String, dynamic> data) {
@@ -146,6 +152,7 @@ class ApiAuthRepository implements AuthRepository {
       await _apiClient.post('logout');
     } finally {
       await _tokenStorage.deleteToken();
+      await _cache.clearUserSessionCaches();
     }
   }
 
@@ -157,8 +164,30 @@ class ApiAuthRepository implements AuthRepository {
       return null;
     }
 
-    final response = await _apiClient.get('me');
-    return _extractUser(response);
+    try {
+      final response = await _apiClient.get('me');
+      final user = _extractUser(response);
+      await _cache.saveJson(LocalCache.userKey, user);
+      return user;
+    } on ApiException catch (e) {
+      if (e.statusCode == 401) {
+        await _cache.clearUserSessionCaches();
+      }
+      rethrow;
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>?> cachedUser() async {
+    final token = await _tokenStorage.readToken();
+    if (token == null || token.isEmpty) {
+      return null;
+    }
+    final raw = await _cache.readJson(LocalCache.userKey);
+    if (raw is Map) {
+      return Map<String, dynamic>.from(raw);
+    }
+    return null;
   }
 
   @override
@@ -170,7 +199,9 @@ class ApiAuthRepository implements AuthRepository {
       body: data,
     );
 
-    return _extractUser(response);
+    final user = _extractUser(response);
+    await _cache.saveJson(LocalCache.userKey, user);
+    return user;
   }
 
   @override
@@ -202,7 +233,20 @@ class ApiAuthRepository implements AuthRepository {
       requiresAuth: true,
     );
 
-    return _extractUser(response);
+    final user = _extractUser(response);
+    await _cache.saveJson(LocalCache.userKey, user);
+    return user;
+  }
+
+  @override
+  Future<Map<String, dynamic>> deactivateAccount(String password) async {
+    final response = await _apiClient.post(
+      'me/deactivate',
+      body: {'password': password},
+    );
+    await _tokenStorage.deleteToken();
+    await _cache.clearUserSessionCaches();
+    return response;
   }
 
   @override
