@@ -7,18 +7,24 @@ import '../../data/auth_controller.dart';
 import '../../data/skills_repository.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/name_capitalization_formatter.dart';
-import '../../widgets/server_wakeup_banner.dart';
+import '../../widgets/google_sign_in_button.dart';
 import '../../widgets/skeleton_loader.dart';
 import 'privacy_consent_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
   final bool isResubmit;
   final SkillsRepository? skillsRepository;
+  final String? initialGoogleIdToken;
+  final String? initialGoogleName;
+  final String? initialGoogleEmail;
 
   const RegisterScreen({
     super.key,
     this.isResubmit = false,
     this.skillsRepository,
+    this.initialGoogleIdToken,
+    this.initialGoogleName,
+    this.initialGoogleEmail,
   });
 
   @override
@@ -67,7 +73,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
   String? _idError;
   bool _pickingId = false;
 
-  bool _isEnglish = true;
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
   bool _livesInBarangay = false;
@@ -80,6 +85,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   String? _serverBirthdateError;
   String? _lastVerifiedAvailableEmail;
   bool _checkingEmail = false;
+  String? _googleIdToken;
+  bool _googleLoading = false;
 
   @override
   void initState() {
@@ -87,6 +94,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _skillsRepository = widget.skillsRepository ?? SkillsRepository();
     _emailFocusNode.addListener(_onEmailFocusChanged);
     _loadSkills();
+    if (!widget.isResubmit &&
+        widget.initialGoogleIdToken != null &&
+        widget.initialGoogleIdToken!.trim().isNotEmpty) {
+      _googleIdToken = widget.initialGoogleIdToken!.trim();
+      final gName = widget.initialGoogleName?.trim() ?? '';
+      final gEmail = widget.initialGoogleEmail?.trim() ?? '';
+      if (gName.isNotEmpty) _nameController.text = gName;
+      if (gEmail.isNotEmpty) {
+        _emailController.text = gEmail;
+        _lastVerifiedAvailableEmail = gEmail.toLowerCase();
+      }
+    }
     if (widget.isResubmit) {
       _privacyConsent = true;
       _livesInBarangay = true;
@@ -164,6 +183,54 @@ class _RegisterScreenState extends State<RegisterScreen> {
         }
       }
     });
+  }
+
+  Future<void> _continueWithGoogle() async {
+    setState(() => _googleLoading = true);
+    final auth = context.read<AuthController>();
+    final result = await auth.continueWithGoogle();
+    if (!mounted) return;
+    setState(() => _googleLoading = false);
+
+    if (result == null) {
+      if (auth.error != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(auth.error!)),
+        );
+      }
+      return;
+    }
+
+    if (!result.needsRegistration) {
+      // Existing volunteer account matched this Gmail -> signed in directly.
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(result.message)),
+      );
+      Navigator.popUntil(context, (route) => route.isFirst);
+      return;
+    }
+
+    final profile = result.googleProfile ?? const {};
+    final gName = profile['name']?.toString().trim() ?? '';
+    final gEmail = profile['email']?.toString().trim() ?? '';
+
+    setState(() {
+      _googleIdToken = result.idToken;
+      if (gName.isNotEmpty) _nameController.text = gName;
+      if (gEmail.isNotEmpty) {
+        _emailController.text = gEmail;
+        _lastVerifiedAvailableEmail = gEmail.toLowerCase();
+      }
+      _serverEmailError = null;
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Verified Gmail pre-filled. Complete the remaining registration steps to continue.',
+        ),
+      ),
+    );
   }
 
   Future<void> _onEmailFocusChanged() async {
@@ -683,6 +750,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
       'skills': _selectedSkills.toList(),
       'consent': _privacyConsent,
       'policy_version': '1.1',
+      if (_googleIdToken != null && _googleIdToken!.isNotEmpty)
+        'google_id_token': _googleIdToken!,
       if (_idImageBytes != null) ...{
         'valid_id_bytes': _idImageBytes!,
         'valid_id_filename': _idFileName ??
@@ -777,12 +846,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       _buildStepThreeProfile(authController),
                     if (_currentStep == 3)
                       _buildStepFourAvailability(authController),
-
-                    if (authController.isWakingServer)
-                      const Padding(
-                        padding: EdgeInsets.only(top: 14),
-                        child: ServerWakeUpBanner(),
-                      ),
                   ],
                 ),
               ),
@@ -829,49 +892,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             fontWeight: FontWeight.w700,
           ),
         ),
-        const Spacer(),
-        _buildLanguageToggle(),
       ],
-    );
-  }
-
-  Widget _buildLanguageToggle() {
-    Widget chip(String label, bool selected, VoidCallback onTap) {
-      return GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-          decoration: BoxDecoration(
-            color: selected ? _primaryBlue : Colors.transparent,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: selected ? Colors.white : AppColors.secondaryText,
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF1F5F9),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          chip('EN', _isEnglish, () => setState(() => _isEnglish = true)),
-          chip('FIL', !_isEnglish, () => setState(() => _isEnglish = false)),
-        ],
-      ),
     );
   }
 
@@ -987,6 +1008,87 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
         _buildFormCard(
           children: [
+            if (!widget.isResubmit) ...[
+              if (_googleIdToken != null) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFECFDF5),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFF86EFAC)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.verified_rounded,
+                        size: 18,
+                        color: Color(0xFF15803D),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Verified Gmail pre-filled (${_emailController.text.trim()})',
+                          style: const TextStyle(
+                            color: Color(0xFF166534),
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () {
+                          setState(() {
+                            _googleIdToken = null;
+                            _lastVerifiedAvailableEmail = null;
+                          });
+                        },
+                        style: TextButton.styleFrom(
+                          foregroundColor: const Color(0xFF166534),
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: const Text(
+                          'Clear',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+              ] else ...[
+                GoogleSignInButton(
+                  loading: _googleLoading,
+                  onPressed:
+                      authController.loading ? null : _continueWithGoogle,
+                ),
+                const SizedBox(height: 14),
+                const Row(
+                  children: [
+                    Expanded(child: Divider(color: AppColors.border)),
+                    Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 10),
+                      child: Text(
+                        'or register with email',
+                        style: TextStyle(
+                          color: AppColors.secondaryText,
+                          fontSize: 10.5,
+                        ),
+                      ),
+                    ),
+                    Expanded(child: Divider(color: AppColors.border)),
+                  ],
+                ),
+                const SizedBox(height: 14),
+              ],
+            ],
             _fieldLabel('Full name'),
             const SizedBox(height: 6),
             TextFormField(
@@ -1016,8 +1118,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
               key: _emailFieldKey,
               controller: _emailController,
               focusNode: _emailFocusNode,
-              readOnly: widget.isResubmit,
-              enabled: !widget.isResubmit,
+              readOnly: widget.isResubmit || _googleIdToken != null,
+              enabled: !widget.isResubmit && _googleIdToken == null,
               keyboardType: TextInputType.emailAddress,
               onChanged: (_) {
                 if (_serverEmailError != null ||
@@ -1035,7 +1137,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 errorText: widget.isResubmit ? null : _serverEmailError,
                 helperText: widget.isResubmit
                     ? 'Your account email cannot be changed during resubmission.'
-                    : null,
+                    : _googleIdToken != null
+                        ? 'Pre-filled from your verified Google account.'
+                        : null,
                 helperStyle: const TextStyle(
                   color: AppColors.secondaryText,
                   fontSize: 10.5,

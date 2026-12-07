@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -7,10 +8,14 @@ import '../../data/community_controller.dart';
 import '../../data/guide_controller.dart';
 import '../../data/operations_controller.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/google_sign_in_button.dart';
 import '../../widgets/skeleton_loader.dart';
 import '../attendance/attendance_screen.dart';
 import '../attendance/participation_history_screen.dart';
+import '../auth/change_password_screen.dart';
+import '../auth/logout_all_devices_screen.dart';
 import '../auth/privacy_consent_screen.dart';
+import '../auth/verify_email_screen.dart';
 import 'edit_profile_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -26,6 +31,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   static const _mutedIcon = Color(0xFF94A3B8);
 
   bool _isInitialProfileLoading = false;
+  bool _linkingGoogle = false;
 
   @override
   void initState() {
@@ -105,12 +111,36 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _openEditProfile(BuildContext context) {
-    Navigator.push(
+    HapticFeedback.lightImpact();
+    EditProfileScreen.showModal(context);
+  }
+
+  Future<void> _openVerifyEmail(BuildContext context) async {
+    HapticFeedback.lightImpact();
+    await Navigator.push<bool>(
       context,
       MaterialPageRoute(
-        builder: (_) => const EditProfileScreen(),
+        builder: (_) => const VerifyEmailScreen(),
       ),
     );
+  }
+
+  Future<void> _linkGoogleAccount(BuildContext context) async {
+    setState(() => _linkingGoogle = true);
+    final auth = context.read<AuthController>();
+    final message = await auth.linkGoogleAccount();
+    if (!mounted) return;
+    setState(() => _linkingGoogle = false);
+
+    if (message != null) {
+      ScaffoldMessenger.of(this.context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+    } else if (auth.error != null) {
+      ScaffoldMessenger.of(this.context).showSnackBar(
+        SnackBar(content: Text(auth.error!)),
+      );
+    }
   }
 
   Future<void> _showDeactivateAccountDialog(BuildContext context) async {
@@ -461,24 +491,65 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 ),
                               ),
                               const SizedBox(height: 4),
-                              Row(
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 6,
+                                crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
-                                  const Icon(
-                                    Icons.verified_user_outlined,
-                                    size: 14,
-                                    color: _primaryBlue,
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.verified_user_outlined,
+                                        size: 14,
+                                        color: _primaryBlue,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        status == 'approved'
+                                            ? 'Verified volunteer'
+                                            : 'Status: $status',
+                                        style: const TextStyle(
+                                          color: _primaryBlue,
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    status == 'approved'
-                                        ? 'Verified volunteer'
-                                        : 'Status: $status',
-                                    style: const TextStyle(
-                                      color: _primaryBlue,
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w700,
+                                  if (authController.isEmailVerified)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 3,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFECFDF5),
+                                        borderRadius: BorderRadius.circular(99),
+                                        border: Border.all(
+                                          color: const Color(0xFF86EFAC),
+                                        ),
+                                      ),
+                                      child: const Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            Icons.verified_rounded,
+                                            size: 12,
+                                            color: Color(0xFF15803D),
+                                          ),
+                                          SizedBox(width: 4),
+                                          Text(
+                                            'Verified',
+                                            style: TextStyle(
+                                              color: Color(0xFF166534),
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
-                                  ),
                                 ],
                               ),
                             ],
@@ -487,6 +558,86 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ],
                     ),
                   const SizedBox(height: 18),
+
+                  // Optional Verify Email banner (shown only when not yet verified)
+                  if (!authController.isEmailVerified) ...[
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFFBEB),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFFDE68A)),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFEF3C7),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(
+                              Icons.mark_email_unread_outlined,
+                              size: 19,
+                              color: Color(0xFFB45309),
+                            ),
+                          ),
+                          const SizedBox(width: 11),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Verify your email (Optional)',
+                                  style: TextStyle(
+                                    color: Color(0xFF92400E),
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                const Text(
+                                  'Confirm your email with a 6-digit code to add a Verified badge and make password recovery easier.',
+                                  style: TextStyle(
+                                    color: Color(0xFF92400E),
+                                    fontSize: 11.5,
+                                    height: 1.4,
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                SizedBox(
+                                  height: 36,
+                                  child: FilledButton(
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: const Color(0xFFD97706),
+                                      foregroundColor: Colors.white,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                    ),
+                                    onPressed: () => _openVerifyEmail(context),
+                                    child: const Text(
+                                      'Verify Email',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
 
                   // Availability toggle card
                   Container(
@@ -615,13 +766,44 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   const SizedBox(height: 20),
 
                   // Skills & certifications
-                  const Text(
-                    'Skills & certifications',
-                    style: TextStyle(
-                      color: _darkHeading,
-                      fontSize: 16.5,
-                      fontWeight: FontWeight.w800,
-                    ),
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Skills & certifications',
+                          style: TextStyle(
+                            color: _darkHeading,
+                            fontSize: 16.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      TextButton.icon(
+                        onPressed: () => _openEditProfile(context),
+                        style: TextButton.styleFrom(
+                          foregroundColor: _primaryBlue,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        icon: Icon(
+                          skills.isEmpty
+                              ? Icons.add_rounded
+                              : Icons.edit_outlined,
+                          size: 15,
+                        ),
+                        label: Text(
+                          skills.isEmpty ? 'Add skills' : 'Edit',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 10),
                   Container(
@@ -695,7 +877,53 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                     child: Column(
                       children: [
-                        _detailTile(Icons.mail_outline_rounded, 'Email', email),
+                        _detailTile(
+                          Icons.mail_outline_rounded,
+                          'Email',
+                          email,
+                          trailing: authController.isEmailVerified
+                              ? Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFECFDF5),
+                                    borderRadius: BorderRadius.circular(99),
+                                    border: Border.all(
+                                      color: const Color(0xFF86EFAC),
+                                    ),
+                                  ),
+                                  child: const Text(
+                                    'Verified',
+                                    style: TextStyle(
+                                      color: Color(0xFF166534),
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                )
+                              : TextButton(
+                                  onPressed: () => _openVerifyEmail(context),
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: _primaryBlue,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                  child: const Text(
+                                    'Verify',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                        ),
                         const Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.border),
                         _detailTile(
                           Icons.phone_outlined,
@@ -724,6 +952,85 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ],
                       ],
                     ),
+                  ),
+                  const SizedBox(height: 18),
+
+                  // Connected Google Account card (optional)
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: authController.isGoogleLinked
+                            ? const Color(0xFF86EFAC)
+                            : AppColors.border,
+                      ),
+                    ),
+                    child: authController.isGoogleLinked
+                        ? const Row(
+                            children: [
+                              Icon(
+                                Icons.check_circle_rounded,
+                                size: 22,
+                                color: Color(0xFF15803D),
+                              ),
+                              SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Google account linked',
+                                      style: TextStyle(
+                                        color: Color(0xFF166534),
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    SizedBox(height: 2),
+                                    Text(
+                                      'You can sign in quickly using Continue with Google.',
+                                      style: TextStyle(
+                                        color: AppColors.secondaryText,
+                                        fontSize: 11.5,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Google Sign-In (Optional)',
+                                style: TextStyle(
+                                  color: _darkHeading,
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              const Text(
+                                'Link your matching Gmail address for faster sign-in and instant email verification.',
+                                style: TextStyle(
+                                  color: AppColors.secondaryText,
+                                  fontSize: 11.5,
+                                  height: 1.4,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              GoogleSignInButton(
+                                label: 'Continue with Google',
+                                loading: _linkingGoogle,
+                                onPressed: authController.loading
+                                    ? null
+                                    : () => _linkGoogleAccount(context),
+                              ),
+                            ],
+                          ),
                   ),
                   const SizedBox(height: 18),
 
@@ -767,6 +1074,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           icon: Icons.account_circle_outlined,
                           label: 'Personal Information',
                           onTap: () => _openEditProfile(context),
+                        ),
+                        const Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.border),
+                        _menuTile(
+                          icon: Icons.vpn_key_outlined,
+                          label: 'Change Password',
+                          onTap: () {
+                            HapticFeedback.lightImpact();
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const ChangePasswordScreen(),
+                              ),
+                            );
+                          },
+                        ),
+                        const Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.border),
+                        _menuTile(
+                          icon: Icons.devices_other_rounded,
+                          label: 'Log out all devices',
+                          onTap: () {
+                            HapticFeedback.lightImpact();
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const LogoutAllDevicesScreen(),
+                              ),
+                            );
+                          },
                         ),
                         const Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.border),
                         _menuTile(
@@ -835,7 +1170,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _detailTile(IconData icon, String label, String value) {
+  Widget _detailTile(
+    IconData icon,
+    String label,
+    String value, {
+    Widget? trailing,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
@@ -866,6 +1206,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ],
             ),
           ),
+          if (trailing != null) ...[
+            const SizedBox(width: 8),
+            trailing,
+          ],
         ],
       ),
     );

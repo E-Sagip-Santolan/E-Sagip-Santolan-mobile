@@ -5,7 +5,7 @@ import 'guide_repository.dart';
 class ApiGuideRepository implements GuideRepository {
   final ApiClient _apiClient;
 
-  static const Duration _guideTimeout = Duration(seconds: 15);
+  static const Duration _guideTimeout = Duration(seconds: 60);
 
   ApiGuideRepository({ApiClient? apiClient})
       : _apiClient = apiClient ?? ApiClient();

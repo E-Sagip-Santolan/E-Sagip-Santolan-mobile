@@ -196,9 +196,6 @@ class _HomeScreenState extends State<HomeScreen> {
                           icon: Icons.search_rounded,
                           title: 'Find operations',
                           subtitle: 'Browse open drives',
-                          iconBg: const Color(0xFFEFF6FF),
-                          iconBorder: const Color(0xFFBFDBFE),
-                          iconColor: _primaryBlue,
                           onTap: () => widget.onNavigateToTab?.call(1),
                         ),
                       ),
@@ -208,9 +205,6 @@ class _HomeScreenState extends State<HomeScreen> {
                           icon: Icons.vpn_key_outlined,
                           title: 'Enter duty code',
                           subtitle: 'Check in on site',
-                          iconBg: const Color(0xFFFFF7ED),
-                          iconBorder: const Color(0xFFFED7AA),
-                          iconColor: const Color(0xFFEA580C),
                           onTap: () {
                             Navigator.push(
                               context,
@@ -231,9 +225,6 @@ class _HomeScreenState extends State<HomeScreen> {
                           icon: Icons.campaign_outlined,
                           title: 'Community',
                           subtitle: 'Alerts & advisories',
-                          iconBg: const Color(0xFFECFDF5),
-                          iconBorder: const Color(0xFFBBF7D0),
-                          iconColor: const Color(0xFF16A34A),
                           onTap: () => widget.onNavigateToTab?.call(3),
                         ),
                       ),
@@ -243,9 +234,6 @@ class _HomeScreenState extends State<HomeScreen> {
                           icon: Icons.history_rounded,
                           title: 'Volunteer history',
                           subtitle: 'Hours & records',
-                          iconBg: const Color(0xFFF5F3FF),
-                          iconBorder: const Color(0xFFDDD6FE),
-                          iconColor: const Color(0xFF7C3AED),
                           onTap: () {
                             Navigator.push(
                               context,
@@ -781,9 +769,6 @@ class _HomeScreenState extends State<HomeScreen> {
     required IconData icon,
     required String title,
     required String subtitle,
-    required Color iconBg,
-    required Color iconBorder,
-    required Color iconColor,
     required VoidCallback onTap,
   }) {
     return Semantics(
@@ -796,7 +781,7 @@ class _HomeScreenState extends State<HomeScreen> {
           border: Border.all(color: AppColors.border),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.035),
+              color: Colors.black.withValues(alpha: 0.03),
               blurRadius: 10,
               offset: const Offset(0, 3),
             ),
@@ -807,8 +792,8 @@ class _HomeScreenState extends State<HomeScreen> {
           borderRadius: BorderRadius.circular(18),
           child: InkWell(
             borderRadius: BorderRadius.circular(18),
-            splashColor: iconColor.withValues(alpha: 0.10),
-            highlightColor: iconColor.withValues(alpha: 0.05),
+            splashColor: _primaryBlue.withValues(alpha: 0.10),
+            highlightColor: _primaryBlue.withValues(alpha: 0.05),
             onTap: onTap,
             child: Padding(
               padding: const EdgeInsets.all(13),
@@ -818,14 +803,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   Row(
                     children: [
                       Container(
-                        width: 38,
-                        height: 38,
+                        width: 40,
+                        height: 40,
                         decoration: BoxDecoration(
-                          color: iconBg,
+                          color: const Color(0xFFEFF6FF),
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: iconBorder),
                         ),
-                        child: Icon(icon, size: 20, color: iconColor),
+                        child: Icon(icon, size: 20, color: _primaryBlue),
                       ),
                       const Spacer(),
                       const Icon(

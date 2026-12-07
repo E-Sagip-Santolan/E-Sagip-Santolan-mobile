@@ -4,9 +4,11 @@ import 'package:flutter/foundation.dart';
 
 import 'api_exception.dart';
 import 'auth_repository.dart';
+import 'google_auth_service.dart';
 
 class AuthController extends ChangeNotifier {
   final AuthRepository authRepository;
+  final GoogleAuthService googleAuthService;
 
   bool _initialized = false;
   Map<String, dynamic>? _cachedStartupUser;
@@ -16,7 +18,10 @@ class AuthController extends ChangeNotifier {
   bool get isOfflineMode => _isOfflineMode;
   bool get canContinueOffline => !_initialized && _cachedStartupUser != null;
 
-  AuthController(this.authRepository);
+  AuthController(
+    this.authRepository, {
+    GoogleAuthService? googleAuthService,
+  }) : googleAuthService = googleAuthService ?? DeviceGoogleAuthService();
 
   Future<void> initialize() async {
     // Load any locally cached session immediately so the splash screen can
@@ -147,6 +152,17 @@ class AuthController extends ChangeNotifier {
 
   String get accountStatus => _user?['status']?.toString() ?? '';
 
+  bool get isEmailVerified {
+    final raw = _user?['email_verified_at']?.toString().trim() ?? '';
+    return raw.isNotEmpty;
+  }
+
+  bool get isGoogleLinked =>
+      _user?['google_linked'] == true ||
+      _user?['auth_provider']?.toString() == 'google';
+
+  bool get mustChangePassword => _user?['must_change_password'] == true;
+
   Future<void> register(Map<String, dynamic> data) async {
     await _run(
       () async {
@@ -179,12 +195,187 @@ class AuthController extends ChangeNotifier {
     await _run(
       () async {
         await authRepository.logout();
+        await googleAuthService.signOut();
         _user = null;
         _cachedStartupUser = null;
         _isOfflineMode = false;
       },
       silentOn401: true,
     );
+  }
+
+  Future<Map<String, dynamic>?> logoutAllDevices() async {
+    Map<String, dynamic>? result;
+    await _run(
+      () async {
+        result = await authRepository.logoutAllDevices();
+        await googleAuthService.signOut();
+        _user = null;
+        _cachedStartupUser = null;
+        _isOfflineMode = false;
+      },
+      silentOn401: true,
+    );
+    return _error == null ? result : null;
+  }
+
+  /// Launches Google Sign-In and exchanges the verified ID token with
+  /// `POST /api/auth/google`. Returns `null` if cancelled or on error.
+  Future<GoogleAuthResult?> continueWithGoogle() async {
+    GoogleAuthResult? result;
+    await _run(
+      () async {
+        final credential = await googleAuthService.signIn();
+        if (credential == null) {
+          return;
+        }
+        final authResult =
+            await authRepository.signInWithGoogle(credential.idToken);
+        result = authResult;
+        if (!authResult.needsRegistration && authResult.user != null) {
+          _user = authResult.user;
+          _cachedStartupUser = _user;
+          _isOfflineMode = false;
+        }
+      },
+      treat401AsSessionExpired: false,
+    );
+    return _error == null ? result : null;
+  }
+
+  /// Links a Google account to the currently signed-in volunteer via
+  /// `POST /api/me/google/link`. Returns the server message, or `null` on
+  /// cancel/error (check [error] to distinguish cancellation from failure).
+  Future<String?> linkGoogleAccount() async {
+    String? message;
+    await _run(
+      () async {
+        final credential = await googleAuthService.signIn();
+        if (credential == null) {
+          return;
+        }
+        final response =
+            await authRepository.linkGoogleAccount(credential.idToken);
+        final data = response['data'] as Map<String, dynamic>? ?? {};
+        if (_user != null) {
+          _user = {
+            ..._user!,
+            if (data.containsKey('auth_provider'))
+              'auth_provider': data['auth_provider'],
+            'google_linked': data['google_linked'] ?? true,
+            if (data['email_verified_at'] != null)
+              'email_verified_at': data['email_verified_at'],
+          };
+          _cachedStartupUser = _user;
+        }
+        final msg = response['message']?.toString().trim() ?? '';
+        message = msg.isNotEmpty ? msg : 'Google account linked.';
+      },
+      treat401AsSessionExpired: false,
+    );
+    return _error == null ? message : null;
+  }
+
+  Future<String?> sendEmailVerificationCode() async {
+    String? message;
+    await _run(
+      () async {
+        final response = await authRepository.sendEmailVerificationCode();
+        final msg = response['message']?.toString().trim() ?? '';
+        message = msg.isNotEmpty
+            ? msg
+            : 'Verification code sent to your email.';
+      },
+    );
+    return _error == null ? message : null;
+  }
+
+  Future<String?> verifyEmailCode(String code) async {
+    String? message;
+    await _run(
+      () async {
+        final response = await authRepository.verifyEmailCode(code);
+        final data = response['data'] as Map<String, dynamic>? ?? {};
+        final verifiedAt = data['email_verified_at']?.toString();
+        if (_user != null && verifiedAt != null && verifiedAt.isNotEmpty) {
+          _user = {
+            ..._user!,
+            'email_verified_at': verifiedAt,
+          };
+          _cachedStartupUser = _user;
+        }
+        final msg = response['message']?.toString().trim() ?? '';
+        message = msg.isNotEmpty ? msg : 'Email verified successfully.';
+      },
+    );
+    return _error == null ? message : null;
+  }
+
+  Future<String?> requestPasswordReset(String email) async {
+    String? message;
+    await _run(
+      () async {
+        final response = await authRepository.requestPasswordReset(email);
+        final msg = response['message']?.toString().trim() ?? '';
+        message = msg.isNotEmpty
+            ? msg
+            : 'If an active account exists for that email, a 6-digit reset code has been sent.';
+      },
+      treat401AsSessionExpired: false,
+    );
+    return _error == null ? message : null;
+  }
+
+  Future<String?> resetPassword({
+    required String email,
+    required String code,
+    required String password,
+    required String passwordConfirmation,
+  }) async {
+    String? message;
+    await _run(
+      () async {
+        final response = await authRepository.resetPassword(
+          email: email,
+          code: code,
+          password: password,
+          passwordConfirmation: passwordConfirmation,
+        );
+        final msg = response['message']?.toString().trim() ?? '';
+        message = msg.isNotEmpty
+            ? msg
+            : 'Password reset successfully. Please sign in with your new password.';
+      },
+      treat401AsSessionExpired: false,
+    );
+    return _error == null ? message : null;
+  }
+
+  Future<String?> changePassword({
+    required String currentPassword,
+    required String password,
+    required String passwordConfirmation,
+  }) async {
+    String? message;
+    await _run(
+      () async {
+        final response = await authRepository.changePassword(
+          currentPassword: currentPassword,
+          password: password,
+          passwordConfirmation: passwordConfirmation,
+        );
+        if (_user != null) {
+          _user = {
+            ..._user!,
+            'must_change_password': false,
+          };
+          _cachedStartupUser = _user;
+        }
+        final msg = response['message']?.toString().trim() ?? '';
+        message = msg.isNotEmpty ? msg : 'Password updated successfully.';
+      },
+    );
+    return _error == null ? message : null;
   }
 
   Future<Map<String, dynamic>?> deactivateAccount(String password) async {

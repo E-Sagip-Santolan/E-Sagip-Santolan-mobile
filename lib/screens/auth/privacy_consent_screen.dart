@@ -224,9 +224,10 @@ class _PrivacyConsentScreenState extends State<PrivacyConsentScreen> {
                           icon: Icons.smart_toy_outlined,
                           title: _isEnglish
                               ? 'E-Sagip Guide AI Assistant'
-                              : 'E-Sagip Guide AI Assistant',
-                          body:
-                              "Answers come from barangay-approved content. In an emergency call 911. Questions to the Guide are processed by Google's Gemini service, and Google may use them to improve its products. Do not type personal details.",
+                              : 'E-Sagip Guide (Katulong na AI)',
+                          body: _isEnglish
+                              ? "Answers come from barangay-approved content. In an emergency call 911. Questions to the Guide are processed by Google's Gemini service, and Google may use them to improve its products. Do not type personal details."
+                              : 'Ang mga sagot ay mula sa aprubadong impormasyon ng barangay. Sa emerhensiya, tumawag sa 911. Ang mga tanong sa Guide ay pinoproseso ng Google Gemini service, at maaaring gamitin ito ng Google upang mapabuti ang kanilang mga produkto. Huwag maglagay ng personal na detalye.',
                         ),
                         const SizedBox(height: 16),
 
@@ -234,7 +235,7 @@ class _PrivacyConsentScreenState extends State<PrivacyConsentScreen> {
                           icon: Icons.restore_outlined,
                           title: _isEnglish
                               ? 'Account lifecycle & 60-day recovery'
-                              : 'Account lifecycle at 60-day recovery',
+                              : 'Tagal ng account at 60-araw na pagbawi',
                           body: _isEnglish
                               ? 'You may deactivate your account anytime from Profile. Deactivated accounts have a 60-day recovery window through Barangay Santolan BDRRMC before personal data is permanently anonymized under RA 10173. Inactive accounts may be archived after 12 months.'
                               : 'Maaari mong i-deactivate ang iyong account anumang oras sa Profile. May 60 araw kang palugit sa Barangay Santolan BDRRMC upang maibalik ito bago tuluyang i-anonymize ang personal na datos sa ilalim ng RA 10173.',
@@ -245,7 +246,7 @@ class _PrivacyConsentScreenState extends State<PrivacyConsentScreen> {
                           icon: Icons.offline_pin_outlined,
                           title: _isEnglish
                               ? 'Offline local storage'
-                              : 'Offline local storage',
+                              : 'Offline na lokal na imbakan',
                           body: _isEnglish
                               ? 'Active tasks, emergency contacts, evacuation centers, preparedness tips, and offline check-in/out records are temporarily saved on your device so you can keep using E-Sagip without signal and sync when reconnected.'
                               : 'Ang mga aktibong gawain, emergency contacts, evacuation centers, preparedness tips, at offline check-in/out ay pansamantalang sine-save sa iyong device upang magamit kahit walang signal at ma-sync pagbalik ng koneksyon.',

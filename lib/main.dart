@@ -15,7 +15,10 @@ void main() {
     MultiProvider(
       providers: [
         ChangeNotifierProvider(
-          create: (_) => AuthController(authRepository)..initialize(),
+          create: (_) => AuthController(
+            authRepository,
+            googleAuthService: googleAuthService,
+          )..initialize(),
         ),
         ChangeNotifierProvider(
           create: (_) => OperationsController(operationsRepository),
