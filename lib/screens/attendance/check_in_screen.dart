@@ -45,6 +45,7 @@ class _CheckInScreenState extends State<CheckInScreen> {
   bool get _canSubmit => _codeController.text.trim().length == 6;
 
   Future<void> _submit() async {
+    HapticFeedback.lightImpact();
     final code = _codeController.text.trim();
     if (code.length != 6) {
       setState(() => _errorMessage = 'Please enter the 6-digit attendance code.');

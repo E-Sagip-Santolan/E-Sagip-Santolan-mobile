@@ -37,7 +37,7 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
 
     final wakeUpTimer = Timer(
-      const Duration(seconds: 5),
+      const Duration(seconds: 4),
       () {
         if (_loading && !_initialized) {
           _isWakingServer = true;
@@ -87,6 +87,18 @@ class AuthController extends ChangeNotifier {
     _loading = false;
     _isWakingServer = false;
     _error = null;
+    notifyListeners();
+  }
+
+  /// Switches an active session into offline mode when the user opts to
+  /// continue offline during a slow server wake-up.
+  void enterOfflineMode() {
+    if (_user == null && _cachedStartupUser != null) {
+      _user = _cachedStartupUser;
+    }
+    _isOfflineMode = true;
+    _loading = false;
+    _isWakingServer = false;
     notifyListeners();
   }
 
@@ -249,7 +261,7 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
 
     final wakeUpTimer = Timer(
-      const Duration(seconds: 5),
+      const Duration(seconds: 4),
       () {
         if (_loading) {
           _isWakingServer = true;

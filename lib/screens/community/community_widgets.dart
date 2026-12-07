@@ -326,6 +326,68 @@ class CommunityListSkeleton extends StatelessWidget {
   }
 }
 
+/// Full hub placeholder matching CommunityScreen's strip, 2x2 section grid, and feed cards.
+class CommunityHubSkeleton extends StatelessWidget {
+  const CommunityHubSkeleton({super.key});
+
+  Widget _sectionCard() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SkeletonBox(width: 36, height: 36, borderRadius: 10),
+          SizedBox(height: 10),
+          SkeletonBox(width: 104, height: 13, borderRadius: 6),
+          SizedBox(height: 5),
+          SkeletonBox(width: 82, height: 10, borderRadius: 6),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SkeletonBox(
+          width: double.infinity,
+          height: 40,
+          borderRadius: 12,
+        ),
+        const SizedBox(height: 14),
+        const SkeletonBox(width: 120, height: 11, borderRadius: 6),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(child: _sectionCard()),
+            const SizedBox(width: 10),
+            Expanded(child: _sectionCard()),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(child: _sectionCard()),
+            const SizedBox(width: 10),
+            Expanded(child: _sectionCard()),
+          ],
+        ),
+        const SizedBox(height: 18),
+        const SkeletonBox(width: 140, height: 12, borderRadius: 6),
+        const SizedBox(height: 10),
+        const CommunityListSkeleton(count: 2),
+      ],
+    );
+  }
+}
+
 class CommunityErrorState extends StatelessWidget {
   final String message;
   final VoidCallback onRetry;

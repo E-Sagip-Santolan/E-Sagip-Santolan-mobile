@@ -245,7 +245,7 @@ class AttendanceController extends ChangeNotifier {
     lastStatusCode = null;
     notifyListeners();
 
-    final wakeTimer = Timer(const Duration(seconds: 5), () {
+    final wakeTimer = Timer(const Duration(seconds: 4), () {
       if (isLoading) {
         isWakingServer = true;
         notifyListeners();
@@ -283,6 +283,18 @@ class AttendanceController extends ChangeNotifier {
       isWakingServer = false;
       notifyListeners();
     }
+  }
+
+  /// Immediately loads cached attendance records & queued offline actions when
+  /// the volunteer taps "Continue Offline" during a slow server wake-up.
+  Future<void> useCachedDataOffline() async {
+    await _ensureQueueLoaded();
+    await _loadHistoryFromCache();
+    isUsingCachedData = true;
+    isLoading = false;
+    isWakingServer = false;
+    error = null;
+    notifyListeners();
   }
 
   Future<bool> checkIn(

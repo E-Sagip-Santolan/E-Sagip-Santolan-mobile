@@ -7,6 +7,7 @@ import '../../data/auth_controller.dart';
 import '../../data/skills_repository.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/name_capitalization_formatter.dart';
+import '../../widgets/server_wakeup_banner.dart';
 import '../../widgets/skeleton_loader.dart';
 import 'privacy_consent_screen.dart';
 
@@ -231,6 +232,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _continueStep() async {
+    HapticFeedback.lightImpact();
     setState(() => _showStepErrors = true);
 
     if (!_validateCurrentStep()) return;
@@ -602,6 +604,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _register() async {
+    HapticFeedback.lightImpact();
     setState(() => _showStepErrors = true);
 
     if (!_validateCurrentStep()) return;
@@ -777,15 +780,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                     if (authController.isWakingServer)
                       const Padding(
-                        padding: EdgeInsets.only(top: 12),
-                        child: Text(
-                          'Waking the server, this can take up to a minute.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: AppColors.secondaryText,
-                            fontSize: 11,
-                          ),
-                        ),
+                        padding: EdgeInsets.only(top: 14),
+                        child: ServerWakeUpBanner(),
                       ),
                   ],
                 ),

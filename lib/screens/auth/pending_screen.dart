@@ -1,8 +1,10 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/auth_controller.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/server_wakeup_banner.dart';
 
 class PendingScreen extends StatelessWidget {
   const PendingScreen({super.key});
@@ -19,6 +21,7 @@ class PendingScreen extends StatelessWidget {
   static const _infoTitleColor = Color(0xFF475569);
 
   Future<void> _refreshStatus(BuildContext context) async {
+    HapticFeedback.lightImpact();
     final controller = context.read<AuthController>();
     await controller.loadUser();
 
@@ -257,15 +260,8 @@ class PendingScreen extends StatelessWidget {
 
                           if (authController.isWakingServer)
                             const Padding(
-                              padding: EdgeInsets.only(top: 12),
-                              child: Text(
-                                'Waking the server, this can take up to a minute.',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: AppColors.secondaryText,
-                                  fontSize: 11,
-                                ),
-                              ),
+                              padding: EdgeInsets.only(top: 14),
+                              child: ServerWakeUpBanner(),
                             ),
 
                           const SizedBox(height: 8),

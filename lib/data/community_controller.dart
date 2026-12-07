@@ -96,7 +96,7 @@ class CommunityController extends ChangeNotifier {
   }
 
   Timer _startWakeTimer(bool Function() checkLoading) {
-    return Timer(const Duration(seconds: 5), () {
+    return Timer(const Duration(seconds: 4), () {
       if (checkLoading()) {
         isWakingServer = true;
         notifyListeners();
@@ -268,6 +268,33 @@ class CommunityController extends ChangeNotifier {
       if (!isLoading) isWakingServer = false;
       notifyListeners();
     }
+  }
+
+  /// Immediately populates cached emergency items, centers, contacts, and tips
+  /// when the volunteer taps "Continue Offline" during a slow server wake-up.
+  Future<void> useCachedDataOffline() async {
+    final cachedItems = await _readCachedList(LocalCache.communityItemsKey);
+    final cachedCenters = await _readCachedList(LocalCache.evacuationCentersKey);
+    final cachedContacts =
+        await _readCachedList(LocalCache.emergencyContactsKey);
+    final cachedTips = await _readCachedList(LocalCache.preparednessTipsKey);
+
+    if (cachedItems != null) items = _sortedPublished(cachedItems);
+    if (cachedCenters != null) evacuationCenters = cachedCenters;
+    if (cachedContacts != null) emergencyContacts = cachedContacts;
+    if (cachedTips != null) tips = cachedTips;
+
+    isLoadingItems = false;
+    isLoadingCenters = false;
+    isLoadingContacts = false;
+    isLoadingTips = false;
+    isWakingServer = false;
+    isUsingCachedData = true;
+    itemsError = null;
+    centersError = null;
+    contactsError = null;
+    tipsError = null;
+    notifyListeners();
   }
 
   void clearError() {

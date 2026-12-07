@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/app_colors.dart';
@@ -194,7 +195,10 @@ class _SafetyReminderDialogState extends State<SafetyReminderDialog> {
                     ),
                   ),
                   onPressed: _acknowledged
-                      ? () => Navigator.pop(context, true)
+                      ? () {
+                          HapticFeedback.lightImpact();
+                          Navigator.pop(context, true);
+                        }
                       : null,
                   child: const Text(
                     'Join Operation',

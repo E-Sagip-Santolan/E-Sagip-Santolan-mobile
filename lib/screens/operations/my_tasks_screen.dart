@@ -1,9 +1,11 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/attendance_controller.dart';
 import '../../data/operations_controller.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/server_wakeup_banner.dart';
 import '../../widgets/skeleton_loader.dart';
 import '../attendance/attendance_screen.dart';
 import '../attendance/check_in_screen.dart';
@@ -347,6 +349,7 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
   }
 
   Future<void> _openCheckIn(Map<String, dynamic> operation) async {
+    HapticFeedback.lightImpact();
     final checkedIn = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
@@ -366,6 +369,7 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
     AttendanceController attendance,
     Map<String, dynamic> operation,
   ) async {
+    HapticFeedback.lightImpact();
     final success = await attendance.checkOut(
       operation['id'] as int,
       operationTitle: operation['title']?.toString(),
@@ -395,6 +399,7 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
     OperationsController controller,
     Map<String, dynamic> operation,
   ) async {
+    HapticFeedback.lightImpact();
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => Dialog(
@@ -654,8 +659,27 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                   ),
 
                   if (controller.isLoading && controller.myTasks.isEmpty)
-                    const SliverToBoxAdapter(
-                      child: MyTasksSkeleton(),
+                    SliverToBoxAdapter(
+                      child: Column(
+                        children: [
+                          if (controller.isWakingServer ||
+                              (attendance?.isWakingServer ?? false))
+                            Padding(
+                              padding:
+                                  const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                              child: ServerWakeUpBanner(
+                                onContinueOffline: () {
+                                  ServerWakeUpBanner.maybeEnterOfflineMode(
+                                    context,
+                                  );
+                                  controller.useCachedDataOffline();
+                                  attendance?.useCachedDataOffline();
+                                },
+                              ),
+                            ),
+                          const MyTasksSkeleton(),
+                        ],
+                      ),
                     )
                   else if (controller.error != null &&
                       controller.myTasks.isEmpty)
@@ -1143,13 +1167,22 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                                     ? null
                                     : () =>
                                         _confirmCancel(controller, operation),
-                                child: const Text(
-                                  'Cancel',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
+                                child: _isCancelling
+                                    ? const SizedBox(
+                                        width: 14,
+                                        height: 14,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Color(0xFFDC2626),
+                                        ),
+                                      )
+                                    : const Text(
+                                        'Cancel',
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
                               ),
                               const SizedBox(width: 6),
                             ],
