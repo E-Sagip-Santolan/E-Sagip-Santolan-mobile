@@ -1,20 +1,70 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/auth_controller.dart';
+import '../../data/skills_repository.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/name_capitalization_formatter.dart';
+import '../../widgets/skeleton_loader.dart';
 
 class EditProfileScreen extends StatefulWidget {
-  const EditProfileScreen({super.key});
+  final SkillsRepository? skillsRepository;
+  final bool asDialog;
+
+  const EditProfileScreen({
+    super.key,
+    this.skillsRepository,
+    this.asDialog = false,
+  });
+
+  /// Presents Personal Information as a frosted-blur modal dialog over the
+  /// underlying Profile screen (matching the Figma modal design).
+  static Future<void> showModal(
+    BuildContext context, {
+    SkillsRepository? skillsRepository,
+  }) {
+    return showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Close personal information',
+      barrierColor: const Color(0xFF0F172A).withValues(alpha: 0.36),
+      transitionDuration: const Duration(milliseconds: 220),
+      pageBuilder: (dialogContext, animation, secondaryAnimation) {
+        return EditProfileScreen(
+          skillsRepository: skillsRepository,
+          asDialog: true,
+        );
+      },
+      transitionBuilder: (context, animation, secondaryAnimation, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+        );
+        return BackdropFilter(
+          filter: ImageFilter.blur(
+            sigmaX: 6 * animation.value,
+            sigmaY: 6 * animation.value,
+          ),
+          child: FadeTransition(
+            opacity: curved,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.96, end: 1.0).animate(curved),
+              child: child,
+            ),
+          ),
+        );
+      },
+    );
+  }
 
   @override
   State<EditProfileScreen> createState() => _EditProfileScreenState();
 }
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
-  static const _backdropColor = Color(0xFF151C28);
   static const _primaryBlue = Color(0xFF2563EB);
   static const _buttonBlue = Color(0xFF3B82F6);
   static const _badgeBlue = Color(0xFFDBEAFE);
@@ -34,13 +84,20 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late final TextEditingController _contactController;
   late final TextEditingController _addressController;
   late final TextEditingController _trainingController;
+  late final SkillsRepository _skillsRepository;
 
   String _availability = 'available';
+  Map<String, List<Skill>> _skillCategories = {};
+  final Set<int> _selectedSkills = {};
+  bool _loadingSkills = true;
+  bool _skillsLoaded = false;
+  String? _skillsError;
 
   @override
   void initState() {
     super.initState();
 
+    _skillsRepository = widget.skillsRepository ?? SkillsRepository();
     final user = context.read<AuthController>().user ?? {};
 
     _nameController = TextEditingController(
@@ -72,9 +129,46 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         _validAvailabilities.contains(rawAvailability)) {
       _availability = rawAvailability;
     }
+
+    final rawSkills = user['skills'];
+    if (rawSkills is List) {
+      for (final item in rawSkills) {
+        final rawId = item is Map ? item['id'] : item;
+        final id =
+            rawId is int ? rawId : int.tryParse(rawId?.toString() ?? '');
+        if (id != null) {
+          _selectedSkills.add(id);
+        }
+      }
+    }
+
+    _loadSkills();
+  }
+
+  Future<void> _loadSkills() async {
+    setState(() {
+      _loadingSkills = true;
+      _skillsError = null;
+    });
+    try {
+      final skills = await _skillsRepository.getSkillsByCategory();
+      if (!mounted) return;
+      setState(() {
+        _skillCategories = skills;
+        _loadingSkills = false;
+        _skillsLoaded = true;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loadingSkills = false;
+        _skillsError = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+      });
+    }
   }
 
   Future<void> _saveProfile() async {
+    HapticFeedback.lightImpact();
     if (!_formKey.currentState!.validate()) return;
 
     final controller = context.read<AuthController>();
@@ -85,6 +179,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       'address_area': _addressController.text.trim(),
       'training': _trainingController.text.trim(),
       'availability': _availability,
+      if (_skillsLoaded) 'skills': _selectedSkills.toList(),
     });
 
     if (!mounted) return;
@@ -116,33 +211,38 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final authController = context.watch<AuthController>();
+    final maxModalHeight = MediaQuery.of(context).size.height * 0.82;
 
-    return Scaffold(
-      backgroundColor: _backdropColor,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: Container(
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(25),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.22),
-                      blurRadius: 24,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
-                ),
-                child: Stack(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(22, 24, 22, 22),
-                      child: Form(
+    final modalCard = ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: 440,
+        maxHeight: maxModalHeight,
+      ),
+      child: Material(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(24),
+        clipBehavior: Clip.antiAlias,
+        child: Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.9),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF0F172A).withValues(alpha: 0.16),
+                blurRadius: 30,
+                offset: const Offset(0, 14),
+              ),
+            ],
+          ),
+          child: Stack(
+            children: [
+              SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(22, 24, 22, 22),
+                child: Form(
                         key: _formKey,
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
@@ -294,6 +394,156 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                 }
                               },
                             ),
+                            const SizedBox(height: 16),
+
+                            // Skills selector
+                            Row(
+                              children: [
+                                Expanded(child: _fieldLabel('Skills (optional)')),
+                                if (_selectedSkills.isNotEmpty)
+                                  Text(
+                                    '${_selectedSkills.length} selected',
+                                    style: const TextStyle(
+                                      color: _primaryBlue,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            if (_loadingSkills)
+                              const SkillChipsSkeleton()
+                            else if (_skillsError != null &&
+                                _skillCategories.isEmpty)
+                              Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: AppColors.background,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: AppColors.border),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Expanded(
+                                      child: Text(
+                                        'Unable to load skills list right now.',
+                                        style: TextStyle(
+                                          color: AppColors.secondaryText,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ),
+                                    TextButton(
+                                      onPressed: _loadSkills,
+                                      child: const Text('Retry'),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            else
+                              Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: AppColors.background,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: AppColors.border),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: _skillCategories.entries.map((entry) {
+                                    return Padding(
+                                      padding: const EdgeInsets.only(bottom: 10),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            entry.key.toUpperCase(),
+                                            style: const TextStyle(
+                                              color: AppColors.secondaryText,
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w800,
+                                              letterSpacing: 0.7,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Wrap(
+                                            spacing: 8,
+                                            runSpacing: 8,
+                                            children: entry.value.map((skill) {
+                                              final selected = _selectedSkills
+                                                  .contains(skill.id);
+                                              return InkWell(
+                                                borderRadius:
+                                                    BorderRadius.circular(99),
+                                                onTap: () {
+                                                  HapticFeedback.selectionClick();
+                                                  setState(() {
+                                                    if (selected) {
+                                                      _selectedSkills
+                                                          .remove(skill.id);
+                                                    } else {
+                                                      _selectedSkills
+                                                          .add(skill.id);
+                                                    }
+                                                  });
+                                                },
+                                                child: Container(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                    horizontal: 11,
+                                                    vertical: 7,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color: selected
+                                                        ? const Color(0xFFEFF6FF)
+                                                        : AppColors.surface,
+                                                    borderRadius:
+                                                        BorderRadius.circular(99),
+                                                    border: Border.all(
+                                                      color: selected
+                                                          ? _primaryBlue
+                                                          : AppColors.border,
+                                                      width: selected ? 1.4 : 1,
+                                                    ),
+                                                  ),
+                                                  child: Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      if (selected) ...[
+                                                        const Icon(
+                                                          Icons.check_rounded,
+                                                          size: 14,
+                                                          color: _primaryBlue,
+                                                        ),
+                                                        const SizedBox(width: 4),
+                                                      ],
+                                                      Text(
+                                                        skill.name,
+                                                        style: TextStyle(
+                                                          color: selected
+                                                              ? _primaryBlue
+                                                              : _darkHeading,
+                                                          fontSize: 12,
+                                                          fontWeight: selected
+                                                              ? FontWeight.w700
+                                                              : FontWeight.w500,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              );
+                                            }).toList(),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  }).toList(),
+                                ),
+                              ),
                             const SizedBox(height: 22),
 
                             // Save changes button
@@ -351,7 +601,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         width: 34,
                         height: 34,
                         decoration: BoxDecoration(
-                          color: AppColors.background,
+                          color: const Color(0xFFF1F5F9),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: IconButton(
@@ -370,8 +620,45 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 ),
               ),
             ),
+          );
+
+    if (widget.asDialog) {
+      return AnimatedPadding(
+        duration: const Duration(milliseconds: 160),
+        curve: Curves.easeOut,
+        padding: MediaQuery.viewInsetsOf(context),
+        child: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+              child: modalCard,
+            ),
           ),
         ),
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: Container(
+              color: const Color(0xFF0F172A).withValues(alpha: 0.18),
+            ),
+          ),
+          SafeArea(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 24,
+                ),
+                child: modalCard,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

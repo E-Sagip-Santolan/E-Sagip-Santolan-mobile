@@ -8,7 +8,7 @@ const String serverWakeUpMessage =
     'Waking up E-Sagip server… this takes a moment on first load';
 
 /// Friendly notice shown when the free Render backend takes more than 4 seconds
-/// to respond on a cold start, paired with a quick Continue Offline action.
+/// to respond on initial load, paired with a quick Continue Offline action.
 class ServerWakeUpBanner extends StatelessWidget {
   final VoidCallback? onContinueOffline;
   final String? offlineSubtitle;
@@ -32,38 +32,39 @@ class ServerWakeUpBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFFBEB),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFFDE68A)),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Padding(
-                padding: EdgeInsets.only(top: 2),
-                child: SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Color(0xFFD97706),
-                  ),
-                ),
+              Icon(
+                Icons.cloud_queue_rounded,
+                size: 18,
+                color: Color(0xFF2563EB),
               ),
               SizedBox(width: 10),
               Expanded(
                 child: Text(
                   serverWakeUpMessage,
                   style: TextStyle(
-                    color: Color(0xFF92400E),
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    height: 1.4,
+                    color: Color(0xFF334155),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    height: 1.35,
                   ),
                 ),
               ),
@@ -79,9 +80,9 @@ class ServerWakeUpBanner extends StatelessWidget {
                   onContinueOffline!();
                 },
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF1D4ED8),
+                  foregroundColor: const Color(0xFF2563EB),
                   side: const BorderSide(color: Color(0xFFBFDBFE)),
-                  backgroundColor: Colors.white,
+                  backgroundColor: const Color(0xFFEFF6FF),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -102,7 +103,7 @@ class ServerWakeUpBanner extends StatelessWidget {
                 offlineSubtitle!,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  color: Color(0xFF92400E),
+                  color: Color(0xFF64748B),
                   fontSize: 11,
                 ),
               ),

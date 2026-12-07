@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -13,21 +14,20 @@ class RejectedScreen extends StatelessWidget {
     this.reason,
   });
 
-  static const _backdropColor = Color(0xFF151C28);
-  static const _handleColor = Color(0xFFCBD5E1);
   static const _redBadgeBg = Color(0xFFFEE2E2);
   static const _redBorder = Color(0xFFFECACA);
   static const _redCardBg = Color(0xFFFEF2F2);
   static const _redIcon = Color(0xFFDC2626);
   static const _redTitle = Color(0xFF991B1B);
   static const _redBody = Color(0xFF7F1D1D);
-  static const _signOutBg = Color(0xFF2B3648);
 
   Future<void> _logout(BuildContext context) async {
+    HapticFeedback.lightImpact();
     await context.read<AuthController>().logout();
   }
 
   void _openEditAndResubmit(BuildContext context) {
+    HapticFeedback.lightImpact();
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -43,45 +43,48 @@ class RejectedScreen extends StatelessWidget {
     final hasReason = trimmedReason != null && trimmedReason.isNotEmpty;
 
     return Scaffold(
-      backgroundColor: _backdropColor,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(vertical: 24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: Container(
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(25),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.2),
-                      blurRadius: 24,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
+      backgroundColor: AppColors.background,
+      body: Stack(
+        children: [
+          // Clean uniform translucent gray modal overlay
+          Positioned.fill(
+            child: Container(
+              color: const Color(0xFF0F172A).withValues(alpha: 0.14),
+            ),
+          ),
+          SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 24,
                 ),
-                child: Stack(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: Container(
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.9),
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF0F172A).withValues(alpha: 0.12),
+                          blurRadius: 28,
+                          offset: const Offset(0, 12),
+                        ),
+                      ],
+                    ),
+                    child: Stack(
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(22, 10, 22, 20),
+                      padding: const EdgeInsets.fromLTRB(22, 28, 22, 22),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          // Top drag handle pill
-                          Container(
-                            width: 42,
-                            height: 4,
-                            decoration: BoxDecoration(
-                              color: _handleColor,
-                              borderRadius: BorderRadius.circular(99),
-                            ),
-                          ),
-                          const SizedBox(height: 18),
-
                           // Status icon badge
                           Container(
                             width: 58,
@@ -246,24 +249,14 @@ class RejectedScreen extends StatelessWidget {
                           const SizedBox(height: 10),
 
                           // Sign Out button
-                          Container(
+                          SizedBox(
                             width: double.infinity,
                             height: 44,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(14),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppColors.primaryBlue
-                                      .withValues(alpha: 0.25),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 3),
-                                ),
-                              ],
-                            ),
-                            child: FilledButton(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: _signOutBg,
-                                foregroundColor: Colors.white,
+                            child: OutlinedButton(
+                              style: OutlinedButton.styleFrom(
+                                backgroundColor: const Color(0xFFF8FAFC),
+                                foregroundColor: const Color(0xFF334155),
+                                side: const BorderSide(color: AppColors.border),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14),
                                 ),
@@ -277,14 +270,14 @@ class RejectedScreen extends StatelessWidget {
                                       width: 18,
                                       child: CircularProgressIndicator(
                                         strokeWidth: 2,
-                                        color: Colors.white,
+                                        color: Color(0xFF334155),
                                       ),
                                     )
                                   : const Text(
                                       'Sign Out',
                                       style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w800,
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
                                       ),
                                     ),
                             ),
@@ -315,6 +308,8 @@ class RejectedScreen extends StatelessWidget {
             ),
           ),
         ),
+      ),
+        ],
       ),
     );
   }

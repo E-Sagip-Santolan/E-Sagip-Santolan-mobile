@@ -147,9 +147,77 @@ class ApiAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<GoogleAuthResult> signInWithGoogle(String idToken) async {
+    final response = await _apiClient.post(
+      'auth/google',
+      body: {'id_token': idToken},
+      requiresAuth: false,
+    );
+
+    final data = response['data'] as Map<String, dynamic>? ?? {};
+    final message = response['message']?.toString().trim() ?? '';
+    if (data['needs_registration'] == true) {
+      final rawProfile = data['google_profile'];
+      final profile = rawProfile is Map
+          ? Map<String, dynamic>.from(rawProfile)
+          : <String, dynamic>{};
+      return GoogleAuthResult(
+        needsRegistration: true,
+        googleProfile: profile,
+        idToken: idToken,
+        message: message.isNotEmpty
+            ? message
+            : 'Complete volunteer registration to continue.',
+      );
+    }
+
+    final user = await _authenticate(response);
+    return GoogleAuthResult(
+      needsRegistration: false,
+      user: user,
+      idToken: idToken,
+      message: message.isNotEmpty ? message : 'Logged in with Google.',
+    );
+  }
+
+  @override
+  Future<Map<String, dynamic>> linkGoogleAccount(String idToken) async {
+    final response = await _apiClient.post(
+      'me/google/link',
+      body: {'id_token': idToken},
+    );
+
+    final data = response['data'] as Map<String, dynamic>? ?? {};
+    final cached = await cachedUser();
+    if (cached != null) {
+      final updated = {
+        ...cached,
+        if (data.containsKey('auth_provider'))
+          'auth_provider': data['auth_provider'],
+        'google_linked': data['google_linked'] ?? true,
+        if (data['email_verified_at'] != null)
+          'email_verified_at': data['email_verified_at'],
+      };
+      await _cache.saveJson(LocalCache.userKey, updated);
+    }
+
+    return response;
+  }
+
+  @override
   Future<void> logout() async {
     try {
       await _apiClient.post('logout');
+    } finally {
+      await _tokenStorage.deleteToken();
+      await _cache.clearUserSessionCaches();
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>> logoutAllDevices() async {
+    try {
+      return await _apiClient.post('logout-all');
     } finally {
       await _tokenStorage.deleteToken();
       await _cache.clearUserSessionCaches();
@@ -236,6 +304,85 @@ class ApiAuthRepository implements AuthRepository {
     final user = _extractUser(response);
     await _cache.saveJson(LocalCache.userKey, user);
     return user;
+  }
+
+  @override
+  Future<Map<String, dynamic>> sendEmailVerificationCode() async {
+    return _apiClient.post('me/email-verification/send');
+  }
+
+  @override
+  Future<Map<String, dynamic>> verifyEmailCode(String code) async {
+    final response = await _apiClient.post(
+      'me/email-verification/verify',
+      body: {'code': code.trim()},
+    );
+
+    final data = response['data'] as Map<String, dynamic>? ?? {};
+    final verifiedAt = data['email_verified_at'];
+    final cached = await cachedUser();
+    if (cached != null && verifiedAt != null) {
+      await _cache.saveJson(LocalCache.userKey, {
+        ...cached,
+        'email_verified_at': verifiedAt,
+      });
+    }
+
+    return response;
+  }
+
+  @override
+  Future<Map<String, dynamic>> requestPasswordReset(String email) async {
+    return _apiClient.post(
+      'forgot-password',
+      body: {'email': email.trim()},
+      requiresAuth: false,
+    );
+  }
+
+  @override
+  Future<Map<String, dynamic>> resetPassword({
+    required String email,
+    required String code,
+    required String password,
+    required String passwordConfirmation,
+  }) async {
+    return _apiClient.post(
+      'reset-password',
+      body: {
+        'email': email.trim(),
+        'code': code.trim(),
+        'password': password,
+        'password_confirmation': passwordConfirmation,
+      },
+      requiresAuth: false,
+    );
+  }
+
+  @override
+  Future<Map<String, dynamic>> changePassword({
+    required String currentPassword,
+    required String password,
+    required String passwordConfirmation,
+  }) async {
+    final response = await _apiClient.post(
+      'me/change-password',
+      body: {
+        'current_password': currentPassword,
+        'password': password,
+        'password_confirmation': passwordConfirmation,
+      },
+    );
+
+    final cached = await cachedUser();
+    if (cached != null) {
+      await _cache.saveJson(LocalCache.userKey, {
+        ...cached,
+        'must_change_password': false,
+      });
+    }
+
+    return response;
   }
 
   @override

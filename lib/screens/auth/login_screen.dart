@@ -3,7 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/auth_controller.dart';
-import '../../widgets/server_wakeup_banner.dart';
+import '../../widgets/google_sign_in_button.dart';
+import 'forgot_password_screen.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -26,7 +27,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordController = TextEditingController();
 
   bool _obscurePassword = true;
-  bool _isEnglish = true;
+  bool _googleLoading = false;
 
   Future<void> _login() async {
     HapticFeedback.lightImpact();
@@ -36,6 +37,33 @@ class _LoginScreenState extends State<LoginScreen> {
           email: _emailController.text.trim(),
           password: _passwordController.text,
         );
+  }
+
+  Future<void> _continueWithGoogle() async {
+    setState(() => _googleLoading = true);
+    final auth = context.read<AuthController>();
+    final result = await auth.continueWithGoogle();
+    if (!mounted) return;
+    setState(() => _googleLoading = false);
+
+    if (result == null) return;
+
+    if (result.needsRegistration) {
+      final profile = result.googleProfile ?? const {};
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(result.message)),
+      );
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => RegisterScreen(
+            initialGoogleIdToken: result.idToken,
+            initialGoogleName: profile['name']?.toString(),
+            initialGoogleEmail: profile['email']?.toString(),
+          ),
+        ),
+      );
+    }
   }
 
   @override
@@ -95,23 +123,13 @@ class _LoginScreenState extends State<LoginScreen> {
     return Column(
       children: [
         const SizedBox(height: 12),
-        // Title + language toggle
-        Stack(
-          alignment: Alignment.center,
-          children: [
-            const Text(
-              'E-Sagip',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: _buildLanguageToggle(),
-            ),
-          ],
+        const Text(
+          'E-Sagip',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+          ),
         ),
         const SizedBox(height: 20),
         _buildLogo(),
@@ -135,46 +153,6 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildLanguageToggle() {
-    Widget chip(String label, bool selected, VoidCallback onTap) {
-      return GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-          decoration: BoxDecoration(
-            color: selected ? Colors.white : Colors.transparent,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: selected ? _blue : Colors.white,
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.2),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          chip('EN', _isEnglish, () => setState(() => _isEnglish = true)),
-          chip('FIL', !_isEnglish, () => setState(() => _isEnglish = false)),
-        ],
-      ),
     );
   }
 
@@ -324,16 +302,18 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             const SizedBox(height: 10),
 
-            // Forgot password link (placeholder — screen not yet implemented)
+            // Forgot password link
             Align(
               alignment: Alignment.centerLeft,
               child: InkWell(
                 borderRadius: BorderRadius.circular(6),
                 onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Forgot password is coming soon. Please contact Barangay Santolan DRRMO for assistance.',
+                  HapticFeedback.lightImpact();
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => ForgotPasswordScreen(
+                        initialEmail: _emailController.text.trim(),
                       ),
                     ),
                   );
@@ -408,16 +388,6 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
 
-            if (authController.isWakingServer)
-              Padding(
-                padding: const EdgeInsets.only(top: 14),
-                child: ServerWakeUpBanner(
-                  onContinueOffline: authController.canContinueOffline
-                      ? authController.continueOffline
-                      : null,
-                ),
-              ),
-
             const SizedBox(height: 20),
 
             // Divider "or"
@@ -434,7 +404,14 @@ class _LoginScreenState extends State<LoginScreen> {
                 Expanded(child: Divider(color: _fieldBorder)),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
+
+            // Optional Continue with Google button
+            GoogleSignInButton(
+              loading: _googleLoading,
+              onPressed: authController.loading ? null : _continueWithGoogle,
+            ),
+            const SizedBox(height: 14),
 
             // Register
             Row(

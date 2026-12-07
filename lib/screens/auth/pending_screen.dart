@@ -4,13 +4,10 @@ import 'package:provider/provider.dart';
 
 import '../../data/auth_controller.dart';
 import '../../theme/app_colors.dart';
-import '../../widgets/server_wakeup_banner.dart';
 
 class PendingScreen extends StatelessWidget {
   const PendingScreen({super.key});
 
-  static const _backdropColor = Color(0xFF151C28);
-  static const _handleColor = Color(0xFFCBD5E1);
   static const _amberBg = Color(0xFFFEF3C7);
   static const _amberBorder = Color(0xFFFDE68A);
   static const _amberIcon = Color(0xFFD97706);
@@ -52,45 +49,48 @@ class PendingScreen extends StatelessWidget {
     final authController = context.watch<AuthController>();
 
     return Scaffold(
-      backgroundColor: _backdropColor,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(vertical: 24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: Container(
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(25),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.2),
-                      blurRadius: 24,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
+      backgroundColor: AppColors.background,
+      body: Stack(
+        children: [
+          // Clean uniform translucent gray modal overlay
+          Positioned.fill(
+            child: Container(
+              color: const Color(0xFF0F172A).withValues(alpha: 0.14),
+            ),
+          ),
+          SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 24,
                 ),
-                child: Stack(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: Container(
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.9),
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF0F172A).withValues(alpha: 0.12),
+                          blurRadius: 28,
+                          offset: const Offset(0, 12),
+                        ),
+                      ],
+                    ),
+                    child: Stack(
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(22, 10, 22, 20),
+                      padding: const EdgeInsets.fromLTRB(22, 28, 22, 22),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          // Top drag handle pill
-                          Container(
-                            width: 42,
-                            height: 4,
-                            decoration: BoxDecoration(
-                              color: _handleColor,
-                              borderRadius: BorderRadius.circular(99),
-                            ),
-                          ),
-                          const SizedBox(height: 18),
-
                           // Status icon badge
                           Container(
                             width: 58,
@@ -197,7 +197,7 @@ class PendingScreen extends StatelessWidget {
                                       ),
                                       SizedBox(height: 3),
                                       Text(
-                                        "You'll be notified once you're approved.",
+                                        'Tap Refresh Status below or check back later to see if your account has been approved.',
                                         style: TextStyle(
                                           color: AppColors.secondaryText,
                                           fontSize: 10,
@@ -258,12 +258,6 @@ class PendingScreen extends StatelessWidget {
                             ),
                           ),
 
-                          if (authController.isWakingServer)
-                            const Padding(
-                              padding: EdgeInsets.only(top: 14),
-                              child: ServerWakeUpBanner(),
-                            ),
-
                           const SizedBox(height: 8),
 
                           // Back to Login action
@@ -314,6 +308,8 @@ class PendingScreen extends StatelessWidget {
             ),
           ),
         ),
+      ),
+        ],
       ),
     );
   }

@@ -9,6 +9,7 @@ import 'attendance_repository.dart';
 import 'auth_repository.dart';
 import 'community_controller.dart';
 import 'community_repository.dart';
+import 'google_auth_service.dart';
 import 'guide_controller.dart';
 import 'guide_repository.dart';
 import 'health_repository.dart';
@@ -37,6 +38,10 @@ final HealthRepository healthRepository = useMock
 final AuthRepository authRepository = useMockAuth
     ? MockAuthRepository()
     : ApiAuthRepository();
+
+final GoogleAuthService googleAuthService = useMockAuth
+    ? const MockGoogleAuthService()
+    : DeviceGoogleAuthService();
 
 final OperationsRepository operationsRepository = useMockOperations
     ? MockOperationsRepository()

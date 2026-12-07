@@ -135,6 +135,52 @@ class _SlowAuthRepository implements AuthRepository {
   Future<void> logout() async {}
 
   @override
+  Future<Map<String, dynamic>> logoutAllDevices() async =>
+      {'data': {'revoked_tokens': 1}, 'message': 'Logged out from all devices.'};
+
+  @override
+  Future<GoogleAuthResult> signInWithGoogle(String idToken) async =>
+      GoogleAuthResult(
+        needsRegistration: false,
+        user: const {'id': 1, 'status': 'approved'},
+        idToken: idToken,
+        message: 'Logged in with Google.',
+      );
+
+  @override
+  Future<Map<String, dynamic>> linkGoogleAccount(String idToken) async =>
+      {'data': {'google_linked': true}, 'message': 'Google account linked.'};
+
+  @override
+  Future<Map<String, dynamic>> sendEmailVerificationCode() async =>
+      {'data': {}, 'message': 'Verification code sent.'};
+
+  @override
+  Future<Map<String, dynamic>> verifyEmailCode(String code) async =>
+      {'data': {'email_verified_at': '2026-12-07T09:00:00+08:00'}, 'message': 'Email verified.'};
+
+  @override
+  Future<Map<String, dynamic>> requestPasswordReset(String email) async =>
+      {'data': {'expires_in_minutes': 15}, 'message': 'Code sent.'};
+
+  @override
+  Future<Map<String, dynamic>> resetPassword({
+    required String email,
+    required String code,
+    required String password,
+    required String passwordConfirmation,
+  }) async =>
+      {'data': null, 'message': 'Password reset successfully.'};
+
+  @override
+  Future<Map<String, dynamic>> changePassword({
+    required String currentPassword,
+    required String password,
+    required String passwordConfirmation,
+  }) async =>
+      {'data': {'must_change_password': false}, 'message': 'Password updated successfully.'};
+
+  @override
   Future<Map<String, dynamic>?> me() async => null;
 
   @override
