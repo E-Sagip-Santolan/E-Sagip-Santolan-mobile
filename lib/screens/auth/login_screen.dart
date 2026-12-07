@@ -1,7 +1,9 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/auth_controller.dart';
+import '../../widgets/server_wakeup_banner.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -27,6 +29,7 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _isEnglish = true;
 
   Future<void> _login() async {
+    HapticFeedback.lightImpact();
     if (!_formKey.currentState!.validate()) return;
 
     await context.read<AuthController>().login(
@@ -406,12 +409,12 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
 
             if (authController.isWakingServer)
-              const Padding(
-                padding: EdgeInsets.only(top: 12),
-                child: Text(
-                  'Waking the server, this can take up to a minute.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: _mutedText, fontSize: 11),
+              Padding(
+                padding: const EdgeInsets.only(top: 14),
+                child: ServerWakeUpBanner(
+                  onContinueOffline: authController.canContinueOffline
+                      ? authController.continueOffline
+                      : null,
                 ),
               ),
 

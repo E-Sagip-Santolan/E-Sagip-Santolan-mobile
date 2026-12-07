@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../data/auth_controller.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/server_wakeup_banner.dart';
 import '../home_shell.dart';
 import 'login_screen.dart';
 import 'pending_screen.dart';
@@ -55,49 +56,64 @@ class AuthGate extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 12),
-              Text(
-                authController.isWakingServer
-                    ? 'Connecting to E-Sagip server...'
-                    : 'Loading E-Sagip...',
-                style: const TextStyle(
-                  color: AppColors.secondaryText,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              if (authController.canContinueOffline) ...[
-                const SizedBox(height: 20),
-                OutlinedButton.icon(
-                  onPressed: authController.continueOffline,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.primaryBlue,
-                    side: const BorderSide(color: Color(0xFFBFDBFE)),
-                    backgroundColor: const Color(0xFFEFF6FF),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 10,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+              if (authController.isWakingServer)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 380),
+                    child: ServerWakeUpBanner(
+                      onContinueOffline: authController.canContinueOffline
+                          ? authController.continueOffline
+                          : null,
+                      offlineSubtitle: authController.canContinueOffline
+                          ? 'Access saved tasks & emergency info without waiting'
+                          : null,
                     ),
                   ),
-                  icon: const Icon(Icons.cloud_off_rounded, size: 17),
-                  label: const Text(
-                    'Continue Offline',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 6),
+                )
+              else ...[
                 const Text(
-                  'Access saved tasks & emergency info without waiting',
+                  'Loading E-Sagip...',
                   style: TextStyle(
                     color: AppColors.secondaryText,
-                    fontSize: 11,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
+                if (authController.canContinueOffline) ...[
+                  const SizedBox(height: 20),
+                  OutlinedButton.icon(
+                    onPressed: authController.continueOffline,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.primaryBlue,
+                      side: const BorderSide(color: Color(0xFFBFDBFE)),
+                      backgroundColor: const Color(0xFFEFF6FF),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 10,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    icon: const Icon(Icons.cloud_off_rounded, size: 17),
+                    label: const Text(
+                      'Continue Offline',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Access saved tasks & emergency info without waiting',
+                    style: TextStyle(
+                      color: AppColors.secondaryText,
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
               ],
             ],
           ),

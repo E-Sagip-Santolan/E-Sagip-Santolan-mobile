@@ -1,9 +1,11 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/attendance_controller.dart';
 import '../../data/operations_controller.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/server_wakeup_banner.dart';
 import '../../widgets/skeleton_loader.dart';
 import '../attendance/check_in_screen.dart';
 import 'safety_reminder_dialog.dart';
@@ -62,6 +64,7 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
   }
 
   Future<void> _openCheckIn(Map<String, dynamic> operation) async {
+    HapticFeedback.lightImpact();
     await Navigator.push<bool>(
       context,
       MaterialPageRoute(
@@ -75,6 +78,7 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
   }
 
   Future<void> _checkOut(AttendanceController attendance) async {
+    HapticFeedback.lightImpact();
     setState(() => _isSubmitting = true);
     final success = await attendance.checkOut(widget.operationId);
     if (!mounted) return;
@@ -100,6 +104,7 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
     OperationsController controller,
     Map<String, dynamic> operation,
   ) async {
+    HapticFeedback.lightImpact();
     final acknowledged = await showDialog<bool>(
       context: context,
       builder: (_) => SafetyReminderDialog(
@@ -148,6 +153,7 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
   Future<void> _cancelOperation(
     OperationsController controller,
   ) async {
+    HapticFeedback.lightImpact();
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => Dialog(
@@ -291,7 +297,21 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
 
           if (controller.isLoading &&
               (operation == null || operation['id'] != widget.operationId)) {
-            return const OperationDetailSkeleton();
+            return Column(
+              children: [
+                if (controller.isWakingServer)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                    child: ServerWakeUpBanner(
+                      onContinueOffline: () {
+                        ServerWakeUpBanner.maybeEnterOfflineMode(context);
+                        controller.useCachedDataOffline();
+                      },
+                    ),
+                  ),
+                const Expanded(child: OperationDetailSkeleton()),
+              ],
+            );
           }
 
           if (controller.error != null && operation == null) {
@@ -675,60 +695,157 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
               // Attendance Status Card (when signed up and checked in / recorded)
               if (attendanceRecord != null) ...[
                 const SizedBox(height: 14),
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEFF6FF),
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: const Color(0xFFBFDBFE)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
+                Builder(
+                  builder: (_) {
+                    final attStatus =
+                        attendanceRecord['status']?.toString() ?? 'pending';
+                    final isConfirmed = attStatus == 'confirmed';
+                    final isPendingCheckout =
+                        attStatus == 'pending' && checkoutAt != null;
+                    final rawHours = attendanceRecord['hours'];
+                    final hours = rawHours is num
+                        ? rawHours.toDouble()
+                        : double.tryParse(rawHours?.toString() ?? '') ?? 0.0;
+
+                    final cardBg = isConfirmed
+                        ? const Color(0xFFECFDF5)
+                        : isPendingCheckout
+                            ? const Color(0xFFFFFBEB)
+                            : const Color(0xFFEFF6FF);
+                    final cardBorder = isConfirmed
+                        ? const Color(0xFF86EFAC)
+                        : isPendingCheckout
+                            ? const Color(0xFFFDE68A)
+                            : const Color(0xFFBFDBFE);
+                    final labelColor = isConfirmed
+                        ? const Color(0xFF15803D)
+                        : isPendingCheckout
+                            ? const Color(0xFFB45309)
+                            : _primaryBlue;
+
+                    return Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: cardBg,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: cardBorder),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'ATTENDANCE STATUS',
-                            style: TextStyle(
-                              color: _primaryBlue,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.9,
-                            ),
+                          Row(
+                            children: [
+                              Text(
+                                'ATTENDANCE STATUS',
+                                style: TextStyle(
+                                  color: labelColor,
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.9,
+                                ),
+                              ),
+                              const Spacer(),
+                              Text(
+                                AttendanceController.statusLabel(
+                                  attendanceRecord,
+                                ),
+                                style: TextStyle(
+                                  color: isConfirmed
+                                      ? const Color(0xFF166534)
+                                      : _darkHeading,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
                           ),
-                          const Spacer(),
-                          Text(
-                            AttendanceController.statusLabel(attendanceRecord),
-                            style: const TextStyle(
-                              color: _darkHeading,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
+                          if (isConfirmed) ...[
+                            const SizedBox(height: 10),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Icon(
+                                  Icons.verified_rounded,
+                                  size: 19,
+                                  color: Color(0xFF15803D),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        "Cleared & Confirmed by BDRRMC — you're all set!",
+                                        style: TextStyle(
+                                          color: Color(0xFF166534),
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                      if (hours > 0) ...[
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          '${hours.toStringAsFixed(2)} duty hours approved by Barangay Santolan BDRRMC.',
+                                          style: const TextStyle(
+                                            color: Color(0xFF166534),
+                                            fontSize: 11.5,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
+                          ] else if (isPendingCheckout) ...[
+                            const SizedBox(height: 10),
+                            const Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  Icons.hourglass_top_rounded,
+                                  size: 18,
+                                  color: Color(0xFFB45309),
+                                ),
+                                SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Checked out — waiting for BDRRMC confirmation',
+                                    style: TextStyle(
+                                      color: Color(0xFF92400E),
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                          if (checkinAt != null) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              'Checked in: ${_formatDateTime(checkinAt)}',
+                              style: const TextStyle(
+                                color: AppColors.secondaryText,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                          if (checkoutAt != null) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              'Checked out: ${_formatDateTime(checkoutAt)}',
+                              style: const TextStyle(
+                                color: AppColors.secondaryText,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
                         ],
                       ),
-                      if (checkinAt != null) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          'Checked in: ${_formatDateTime(checkinAt)}',
-                          style: const TextStyle(
-                            color: AppColors.secondaryText,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                      if (checkoutAt != null) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          'Checked out: ${_formatDateTime(checkoutAt)}',
-                          style: const TextStyle(
-                            color: AppColors.secondaryText,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+                    );
+                  },
                 ),
               ],
               const SizedBox(height: 22),

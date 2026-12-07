@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../data/community_controller.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/chatbot_fab.dart';
+import '../../widgets/server_wakeup_banner.dart';
 import '../guide/guide_screen.dart';
 import 'community_widgets.dart';
 import 'emergency_directory_screen.dart';
@@ -221,18 +222,16 @@ class _CommunityScreenState extends State<CommunityScreen> {
                   children: [
                     if (controller.isLoadingItems && !hasAnyItems) ...[
                       if (controller.isWakingServer)
-                        const Padding(
-                          padding: EdgeInsets.only(bottom: 12),
-                          child: Text(
-                            'Waking the server, this can take up to a minute.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: AppColors.secondaryText,
-                              fontSize: 12,
-                            ),
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: ServerWakeUpBanner(
+                            onContinueOffline: () {
+                              ServerWakeUpBanner.maybeEnterOfflineMode(context);
+                              controller.useCachedDataOffline();
+                            },
                           ),
                         ),
-                      const CommunityListSkeleton(count: 3),
+                      const CommunityHubSkeleton(),
                     ] else if (controller.itemsError != null && !hasAnyItems)
                       CommunityErrorState(
                         message: controller.itemsError!,

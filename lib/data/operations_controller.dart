@@ -89,7 +89,7 @@ class OperationsController extends ChangeNotifier {
     lastStatusCode = null;
     notifyListeners();
 
-    final wakeTimer = Timer(const Duration(seconds: 5), () {
+    final wakeTimer = Timer(const Duration(seconds: 4), () {
       if (isLoading) {
         isWakingServer = true;
         notifyListeners();
@@ -128,11 +128,19 @@ class OperationsController extends ChangeNotifier {
     lastStatusCode = null;
     notifyListeners();
 
+    final wakeTimer = Timer(const Duration(seconds: 4), () {
+      if (isLoading) {
+        isWakingServer = true;
+        notifyListeners();
+      }
+    });
+
     try {
       selectedOperation = await _repository.detail(id);
     } catch (e) {
       error = _formatError(e);
     } finally {
+      wakeTimer.cancel();
       isLoading = false;
       isWakingServer = false;
       notifyListeners();
@@ -190,6 +198,13 @@ class OperationsController extends ChangeNotifier {
     lastStatusCode = null;
     notifyListeners();
 
+    final wakeTimer = Timer(const Duration(seconds: 4), () {
+      if (isLoading) {
+        isWakingServer = true;
+        notifyListeners();
+      }
+    });
+
     try {
       myTasks = await _repository.myOperations();
       isUsingCachedData = false;
@@ -208,10 +223,29 @@ class OperationsController extends ChangeNotifier {
         error = _formatError(e);
       }
     } finally {
+      wakeTimer.cancel();
       isLoading = false;
       isWakingServer = false;
       notifyListeners();
     }
+  }
+
+  /// Immediately displays locally cached operations & tasks when the volunteer
+  /// taps "Continue Offline" during a slow server wake-up.
+  Future<void> useCachedDataOffline() async {
+    final cachedOps = await _readCachedList(LocalCache.operationsKey);
+    final cachedTasks = await _readCachedList(LocalCache.myTasksKey);
+    if (cachedOps != null) {
+      operations = cachedOps;
+    }
+    if (cachedTasks != null) {
+      myTasks = cachedTasks;
+    }
+    isUsingCachedData = true;
+    isLoading = false;
+    isWakingServer = false;
+    error = null;
+    notifyListeners();
   }
 
   void reset() {

@@ -6,6 +6,7 @@ import '../../data/attendance_controller.dart';
 import '../../data/operations_controller.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/chatbot_fab.dart';
+import '../../widgets/server_wakeup_banner.dart';
 import '../../widgets/skeleton_loader.dart';
 import '../operations/operation_detail_screen.dart';
 import 'check_in_screen.dart';
@@ -64,6 +65,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     required String title,
     String? location,
   }) async {
+    HapticFeedback.lightImpact();
     final checkedIn = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
@@ -80,6 +82,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   }
 
   Future<void> _handleCheckOut(int operationId, {String? title}) async {
+    HapticFeedback.lightImpact();
     final controller = context.read<AttendanceController>();
     final ops = context.read<OperationsController>();
     final success = await controller.checkOut(
@@ -356,8 +359,27 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                   ),
 
                   if (isLoading)
-                    const SliverToBoxAdapter(
-                      child: MyTasksSkeleton(),
+                    SliverToBoxAdapter(
+                      child: Column(
+                        children: [
+                          if (opsController.isWakingServer ||
+                              attendanceController.isWakingServer)
+                            Padding(
+                              padding:
+                                  const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                              child: ServerWakeUpBanner(
+                                onContinueOffline: () {
+                                  ServerWakeUpBanner.maybeEnterOfflineMode(
+                                    context,
+                                  );
+                                  opsController.useCachedDataOffline();
+                                  attendanceController.useCachedDataOffline();
+                                },
+                              ),
+                            ),
+                          const MyTasksSkeleton(),
+                        ],
+                      ),
                     )
                   else if (error != null && items.isEmpty)
                     SliverFillRemaining(
@@ -482,6 +504,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     final Color pillFg;
     final String primaryMeta;
     final String helperText;
+    Widget? highlightBanner;
     final Widget actionButton;
 
     if (record == null) {
@@ -539,9 +562,60 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           : '${_formatTime(context, checkinAt)} – ${_formatTime(context, checkoutAt)} · Pending admin review';
       helperText = canCheckOut
           ? 'Leaving early or shift done? Tap Check Out Now and watch for BDRRMC confirmation.'
-          : (record['pending_sync'] == true
-              ? 'Check-out saved offline — will sync automatically when online.'
-              : 'Checked out — waiting for BDRRMC confirmation. Pull down to refresh.');
+          : '';
+      if (!canCheckOut) {
+        final isOfflinePending = record['pending_sync'] == true;
+        highlightBanner = Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFFBEB),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFFDE68A)),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                isOfflinePending
+                    ? Icons.cloud_upload_outlined
+                    : Icons.hourglass_top_rounded,
+                size: 18,
+                color: const Color(0xFFB45309),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isOfflinePending
+                          ? 'Check-out saved offline — waiting to sync'
+                          : 'Checked out — waiting for BDRRMC confirmation',
+                      style: const TextStyle(
+                        color: Color(0xFF92400E),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      isOfflinePending
+                          ? 'Your check-out will upload automatically once you reconnect.'
+                          : 'Pull down to refresh and see when an admin clears your duty hours.',
+                      style: const TextStyle(
+                        color: Color(0xFF92400E),
+                        fontSize: 11,
+                        height: 1.38,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      }
       actionButton = canCheckOut
           ? SizedBox(
               width: double.infinity,
@@ -614,8 +688,55 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           ? '${_formatTime(context, checkinAt)} – ${_formatTime(context, checkoutAt)} · '
           : '';
       primaryMeta = '${timeSpan}Confirmed by BDRRMC Admin';
-      helperText =
-          "Cleared & Confirmed by BDRRMC — you're all set! ${hours.toStringAsFixed(2)} volunteer hours added to your Participation History.";
+      helperText = '';
+      highlightBanner = Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: const Color(0xFFECFDF5),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFF86EFAC)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsets.only(top: 1),
+              child: Icon(
+                Icons.verified_rounded,
+                size: 19,
+                color: Color(0xFF15803D),
+              ),
+            ),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    "Cleared & Confirmed by BDRRMC — you're all set!",
+                    style: TextStyle(
+                      color: Color(0xFF166534),
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      height: 1.3,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${hours.toStringAsFixed(2)} volunteer hours added to your Participation History.',
+                    style: const TextStyle(
+                      color: Color(0xFF166534),
+                      fontSize: 11,
+                      height: 1.38,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
       actionButton = SizedBox(
         width: double.infinity,
         height: 46,
@@ -704,7 +825,11 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(
+          color: status == 'confirmed'
+              ? const Color(0xFF86EFAC)
+              : AppColors.border,
+        ),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
@@ -762,15 +887,20 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              const SizedBox(height: 6),
-              Text(
-                helperText,
-                style: const TextStyle(
-                  color: AppColors.secondaryText,
-                  fontSize: 12,
-                  height: 1.4,
+              if (highlightBanner != null) ...[
+                const SizedBox(height: 10),
+                highlightBanner,
+              ] else if (helperText.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  helperText,
+                  style: const TextStyle(
+                    color: AppColors.secondaryText,
+                    fontSize: 12,
+                    height: 1.4,
+                  ),
                 ),
-              ),
+              ],
               const SizedBox(height: 14),
               actionButton,
             ],
