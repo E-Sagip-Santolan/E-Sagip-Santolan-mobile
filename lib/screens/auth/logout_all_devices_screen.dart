@@ -17,7 +17,7 @@ class LogoutAllDevicesScreen extends StatefulWidget {
 }
 
 class _LogoutAllDevicesScreenState extends State<LogoutAllDevicesScreen> {
-  static const _darkHeading = Color(0xFF0F172A);
+  static Color get _darkHeading => AppColors.darkHeading;
   static const _dangerRed = Color(0xFFDC2626);
 
   bool _submitting = false;
@@ -74,7 +74,7 @@ class _LogoutAllDevicesScreenState extends State<LogoutAllDevicesScreen> {
       appBar: AppBar(
         backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
-        title: const Text(
+        title: Text(
           'Log out all devices',
           style: TextStyle(
             color: _darkHeading,
@@ -82,7 +82,7 @@ class _LogoutAllDevicesScreenState extends State<LogoutAllDevicesScreen> {
             fontWeight: FontWeight.w700,
           ),
         ),
-        bottom: const PreferredSize(
+        bottom: PreferredSize(
           preferredSize: Size.fromHeight(1),
           child: Divider(height: 1, color: AppColors.border),
         ),
@@ -108,9 +108,9 @@ class _LogoutAllDevicesScreenState extends State<LogoutAllDevicesScreen> {
                         width: 58,
                         height: 58,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFEF2F2),
+                          color: AppColors.softRedBg,
                           borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: const Color(0xFFFECACA)),
+                          border: Border.all(color: AppColors.softRedBorder),
                         ),
                         child: const Icon(
                           Icons.devices_other_rounded,
@@ -131,7 +131,7 @@ class _LogoutAllDevicesScreenState extends State<LogoutAllDevicesScreen> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
+                    Text(
                       'Sign out everywhere?',
                       textAlign: TextAlign.center,
                       style: TextStyle(
@@ -141,7 +141,7 @@ class _LogoutAllDevicesScreenState extends State<LogoutAllDevicesScreen> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    const Text(
+                    Text(
                       'This immediately revokes all active E-Sagip sessions on every phone or device where your volunteer account is logged in — including this device.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
@@ -154,11 +154,11 @@ class _LogoutAllDevicesScreenState extends State<LogoutAllDevicesScreen> {
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFFFBEB),
+                        color: AppColors.softAmberBg,
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFFFDE68A)),
+                        border: Border.all(color: AppColors.softAmberBorder),
                       ),
-                      child: const Row(
+                      child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Icon(
@@ -171,7 +171,7 @@ class _LogoutAllDevicesScreenState extends State<LogoutAllDevicesScreen> {
                             child: Text(
                               'Use this if you lost a phone, used a shared device, or want to make sure only you can access your volunteer account.',
                               style: TextStyle(
-                                color: Color(0xFF92400E),
+                                color: AppColors.softAmberText,
                                 fontSize: 11.5,
                                 height: 1.4,
                               ),
@@ -186,14 +186,14 @@ class _LogoutAllDevicesScreenState extends State<LogoutAllDevicesScreen> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFEF2F2),
+                          color: AppColors.softRedBg,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFFFECACA)),
+                          border: Border.all(color: AppColors.softRedBorder),
                         ),
                         child: Text(
                           _errorMessage!,
-                          style: const TextStyle(
-                            color: Color(0xFF991B1B),
+                          style: TextStyle(
+                            color: AppColors.softRedText,
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                           ),
@@ -238,7 +238,7 @@ class _LogoutAllDevicesScreenState extends State<LogoutAllDevicesScreen> {
                       child: OutlinedButton(
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppColors.secondaryText,
-                          side: const BorderSide(color: AppColors.border),
+                          side: BorderSide(color: AppColors.border),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
                           ),

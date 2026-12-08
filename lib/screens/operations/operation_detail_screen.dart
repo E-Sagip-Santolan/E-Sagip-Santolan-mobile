@@ -5,7 +5,6 @@ import 'package:provider/provider.dart';
 import '../../data/attendance_controller.dart';
 import '../../data/operations_controller.dart';
 import '../../theme/app_colors.dart';
-import '../../widgets/server_wakeup_banner.dart';
 import '../../widgets/skeleton_loader.dart';
 import '../attendance/check_in_screen.dart';
 import 'safety_reminder_dialog.dart';
@@ -26,7 +25,7 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
   static const _primaryBlue = Color(0xFF2563EB);
   static const _buttonBlue = Color(0xFF3B82F6);
   static const _checkOutGreen = Color(0xFF22C55E);
-  static const _darkHeading = Color(0xFF0F172A);
+  static Color get _darkHeading => AppColors.darkHeading;
 
   bool _isSubmitting = false;
 
@@ -65,15 +64,11 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
 
   Future<void> _openCheckIn(Map<String, dynamic> operation) async {
     HapticFeedback.lightImpact();
-    await Navigator.push<bool>(
+    await CheckInScreen.showModal(
       context,
-      MaterialPageRoute(
-        builder: (_) => CheckInScreen(
-          operationId: widget.operationId,
-          operationTitle: operation['title']?.toString(),
-          location: operation['location']?.toString(),
-        ),
-      ),
+      operationId: widget.operationId,
+      operationTitle: operation['title']?.toString(),
+      location: operation['location']?.toString(),
     );
   }
 
@@ -168,7 +163,7 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
                 width: 52,
                 height: 52,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFEE2E2),
+                  color: AppColors.softRedBg,
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: const Icon(
@@ -178,7 +173,7 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
                 ),
               ),
               const SizedBox(height: 14),
-              const Text(
+              Text(
                 'Cancel Signup',
                 style: TextStyle(
                   color: _darkHeading,
@@ -187,7 +182,7 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Are you sure you want to cancel your signup for this operation? Your slot will be freed for another volunteer.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
@@ -221,7 +216,7 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
                 height: 42,
                 child: TextButton(
                   style: TextButton.styleFrom(
-                    backgroundColor: const Color(0xFFF1F5F9),
+                    backgroundColor: AppColors.elevatedSurface,
                     foregroundColor: const Color(0xFF475569),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
@@ -273,20 +268,34 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
-        title: const Text(
-          'Operation Details',
-          style: TextStyle(
-            color: _darkHeading,
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-          ),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Operations › Operation Details',
+              style: TextStyle(
+                color: AppColors.secondaryText,
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            Text(
+              'Operation Details',
+              style: TextStyle(
+                color: _darkHeading,
+                fontSize: 16.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
         ),
-        bottom: const PreferredSize(
+        bottom: PreferredSize(
           preferredSize: Size.fromHeight(1),
           child: Divider(height: 1, color: AppColors.border),
         ),
@@ -297,21 +306,7 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
 
           if (controller.isLoading &&
               (operation == null || operation['id'] != widget.operationId)) {
-            return Column(
-              children: [
-                if (controller.isWakingServer)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-                    child: ServerWakeUpBanner(
-                      onContinueOffline: () {
-                        ServerWakeUpBanner.maybeEnterOfflineMode(context);
-                        controller.useCachedDataOffline();
-                      },
-                    ),
-                  ),
-                const Expanded(child: OperationDetailSkeleton()),
-              ],
-            );
+            return const OperationDetailSkeleton();
           }
 
           if (controller.error != null && operation == null) {
@@ -374,34 +369,34 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
           final (badgeLabel, badgeBg, badgeFg) = switch (status) {
             'cancelled' => (
                 'Cancelled',
-                const Color(0xFFFEE2E2),
+                AppColors.softRedBg,
                 const Color(0xFFDC2626),
               ),
             'completed' => (
                 'Completed',
-                const Color(0xFFF1F5F9),
+                AppColors.elevatedSurface,
                 const Color(0xFF475569),
               ),
             'ongoing' => (
                 'Ongoing',
-                const Color(0xFFFFEDD5),
+                AppColors.softOrangeBg,
                 const Color(0xFFC2410C),
               ),
             _ => isSignedUp
                 ? (
                     'Signed Up',
-                    const Color(0xFFDBEAFE),
+                    AppColors.softBlueBg,
                     const Color(0xFF1D4ED8),
                   )
                 : isFull
                     ? (
                         'Full',
-                        const Color(0xFFFEE2E2),
+                        AppColors.softRedBg,
                         const Color(0xFFDC2626),
                       )
                     : (
                         'Open for Sign-Up',
-                        const Color(0xFFDCFCE7),
+                        AppColors.softGreenBg,
                         const Color(0xFF15803D),
                       ),
           };
@@ -448,7 +443,7 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
                     const SizedBox(height: 12),
                     Text(
                       operation['title']?.toString() ?? '',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: _darkHeading,
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
@@ -458,7 +453,7 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
                     const SizedBox(height: 10),
                     Text(
                       operation['description']?.toString() ?? '',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppColors.secondaryText,
                         fontSize: 13.5,
                         height: 1.5,
@@ -480,7 +475,7 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'SCHEDULE & VENUE',
                       style: TextStyle(
                         color: AppColors.secondaryText,
@@ -495,7 +490,7 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
                       'Location',
                       operation['location']?.toString() ?? 'Not specified',
                     ),
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.symmetric(vertical: 12),
                       child: Divider(height: 1, color: AppColors.border),
                     ),
@@ -504,7 +499,7 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
                       'Starts',
                       _formatDateTime(operation['starts_at']?.toString()),
                     ),
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.symmetric(vertical: 12),
                       child: Divider(height: 1, color: AppColors.border),
                     ),
@@ -513,7 +508,7 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
                       'Ends',
                       _formatDateTime(operation['ends_at']?.toString()),
                     ),
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.symmetric(vertical: 12),
                       child: Divider(height: 1, color: AppColors.border),
                     ),
@@ -523,7 +518,7 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
                           width: 36,
                           height: 36,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFEFF6FF),
+                            color: AppColors.softBlueBg,
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: const Icon(
@@ -539,7 +534,7 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
                             children: [
                               Row(
                                 children: [
-                                  const Text(
+                                  Text(
                                     'Volunteer Slots',
                                     style: TextStyle(
                                       color: AppColors.secondaryText,
@@ -582,7 +577,7 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
               ),
               const SizedBox(height: 14),
 
-              // Required Skills Card
+              // Recommended Skills Card
               Container(
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
@@ -593,8 +588,8 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'REQUIRED SKILLS',
+                    Text(
+                      'RECOMMENDED SKILLS',
                       style: TextStyle(
                         color: AppColors.secondaryText,
                         fontSize: 10.5,
@@ -604,8 +599,8 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
                     ),
                     const SizedBox(height: 10),
                     if (skills.isEmpty)
-                      const Text(
-                        'No specific skills required.',
+                      Text(
+                        'No specific skills recommended.',
                         style: TextStyle(
                           color: AppColors.secondaryText,
                           fontSize: 13,
@@ -625,10 +620,10 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
                               vertical: 7,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFEFF6FF),
+                              color: AppColors.softBlueBg,
                               borderRadius: BorderRadius.circular(99),
                               border: Border.all(
-                                color: const Color(0xFFBFDBFE),
+                                color: AppColors.softBlueBorder,
                               ),
                             ),
                             child: Text(
@@ -651,9 +646,9 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFFFBEB),
+                    color: AppColors.softAmberBg,
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: const Color(0xFFFDE68A)),
+                    border: Border.all(color: AppColors.softAmberBorder),
                   ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -668,10 +663,10 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            Text(
                               'Safety Reminder',
                               style: TextStyle(
-                                color: Color(0xFF92400E),
+                                color: AppColors.softAmberText,
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -679,8 +674,8 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
                             const SizedBox(height: 4),
                             Text(
                               safetyReminder,
-                              style: const TextStyle(
-                                color: Color(0xFF78350F),
+                              style: TextStyle(
+                                color: AppColors.softAmberText,
                                 fontSize: 12,
                                 height: 1.45,
                               ),
@@ -708,15 +703,15 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
                         : double.tryParse(rawHours?.toString() ?? '') ?? 0.0;
 
                     final cardBg = isConfirmed
-                        ? const Color(0xFFECFDF5)
+                        ? AppColors.softGreenBg
                         : isPendingCheckout
-                            ? const Color(0xFFFFFBEB)
-                            : const Color(0xFFEFF6FF);
+                            ? AppColors.softAmberBg
+                            : AppColors.softBlueBg;
                     final cardBorder = isConfirmed
-                        ? const Color(0xFF86EFAC)
+                        ? AppColors.softGreenBorder
                         : isPendingCheckout
-                            ? const Color(0xFFFDE68A)
-                            : const Color(0xFFBFDBFE);
+                            ? AppColors.softAmberBorder
+                            : AppColors.softBlueBorder;
                     final labelColor = isConfirmed
                         ? const Color(0xFF15803D)
                         : isPendingCheckout
@@ -751,7 +746,7 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
                                 ),
                                 style: TextStyle(
                                   color: isConfirmed
-                                      ? const Color(0xFF166534)
+                                      ? AppColors.softGreenText
                                       : _darkHeading,
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
@@ -775,10 +770,10 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      const Text(
+                                      Text(
                                         "Cleared & Confirmed by BDRRMC — you're all set!",
                                         style: TextStyle(
-                                          color: Color(0xFF166534),
+                                          color: AppColors.softGreenText,
                                           fontSize: 12.5,
                                           fontWeight: FontWeight.w800,
                                         ),
@@ -787,8 +782,8 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
                                         const SizedBox(height: 2),
                                         Text(
                                           '${hours.toStringAsFixed(2)} duty hours approved by Barangay Santolan BDRRMC.',
-                                          style: const TextStyle(
-                                            color: Color(0xFF166534),
+                                          style: TextStyle(
+                                            color: AppColors.softGreenText,
                                             fontSize: 11.5,
                                           ),
                                         ),
@@ -800,7 +795,7 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
                             ),
                           ] else if (isPendingCheckout) ...[
                             const SizedBox(height: 10),
-                            const Row(
+                            Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Icon(
@@ -813,7 +808,7 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
                                   child: Text(
                                     'Checked out — waiting for BDRRMC confirmation',
                                     style: TextStyle(
-                                      color: Color(0xFF92400E),
+                                      color: AppColors.softAmberText,
                                       fontSize: 12,
                                       fontWeight: FontWeight.w800,
                                     ),
@@ -826,7 +821,7 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
                             const SizedBox(height: 8),
                             Text(
                               'Checked in: ${_formatDateTime(checkinAt)}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: AppColors.secondaryText,
                                 fontSize: 12,
                               ),
@@ -836,7 +831,7 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
                             const SizedBox(height: 4),
                             Text(
                               'Checked out: ${_formatDateTime(checkoutAt)}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: AppColors.secondaryText,
                                 fontSize: 12,
                               ),
@@ -855,9 +850,9 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFEF2F2),
+                    color: AppColors.softRedBg,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFFFECACA)),
+                    border: Border.all(color: AppColors.softRedBorder),
                   ),
                   child: const Text(
                     'This operation has been cancelled.',
@@ -906,11 +901,11 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
+                    color: AppColors.elevatedSurface,
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: AppColors.border),
                   ),
-                  child: const Text(
+                  child: Text(
                     'This operation has been completed.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
@@ -957,8 +952,8 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
                         child: OutlinedButton(
                           style: OutlinedButton.styleFrom(
                             foregroundColor: const Color(0xFFDC2626),
-                            side: const BorderSide(color: Color(0xFFFCA5A5)),
-                            backgroundColor: const Color(0xFFFEF2F2),
+                            side: BorderSide(color: AppColors.softRedBorder),
+                            backgroundColor: AppColors.softRedBg,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
                             ),
@@ -984,6 +979,41 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
                         ),
                       ),
                   ],
+                )
+              else if (status == 'ongoing')
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.disabledBg,
+                      foregroundColor: AppColors.disabledFg,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      ScaffoldMessenger.of(context)
+                        ..hideCurrentSnackBar()
+                        ..showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'You cannot join an ongoing operation.',
+                            ),
+                          ),
+                        );
+                    },
+                    icon: const Icon(Icons.timelapse_rounded, size: 18),
+                    label: const Text(
+                      'Ongoing',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
                 )
               else
                 Container(
@@ -1045,7 +1075,7 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
           width: 36,
           height: 36,
           decoration: BoxDecoration(
-            color: const Color(0xFFEFF6FF),
+            color: AppColors.softBlueBg,
             borderRadius: BorderRadius.circular(10),
           ),
           child: Icon(icon, size: 19, color: _primaryBlue),
@@ -1057,7 +1087,7 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
             children: [
               Text(
                 label,
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppColors.secondaryText,
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
@@ -1066,7 +1096,7 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
               const SizedBox(height: 2),
               Text(
                 value,
-                style: const TextStyle(
+                style: TextStyle(
                   color: _darkHeading,
                   fontSize: 13.5,
                   fontWeight: FontWeight.w600,

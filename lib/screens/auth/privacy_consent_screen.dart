@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/app_colors.dart';
+import '../guide/guide_screen.dart' show kGuidePrivacyAndSafetyNote;
 
 class PrivacyConsentScreen extends StatefulWidget {
   /// When true, renders a view-only Privacy & Security screen for signed-in
@@ -22,9 +23,9 @@ class _PrivacyConsentScreenState extends State<PrivacyConsentScreen> {
   static const _primaryBlue = Color(0xFF2563EB);
   static const _buttonBlue = Color(0xFF3B82F6);
   static const _brandBlue = Color(0xFF1D4ED8);
-  static const _softBlue = Color(0xFFEFF6FF);
-  static const _badgeBlue = Color(0xFFDBEAFE);
-  static const _darkHeading = Color(0xFF0F172A);
+  static Color get _softBlue => AppColors.softBlueBg;
+  static Color get _badgeBlue => AppColors.softBlueBg;
+  static Color get _darkHeading => AppColors.darkHeading;
 
   bool _isEnglish = true;
   bool _confirmResident = false;
@@ -127,7 +128,7 @@ class _PrivacyConsentScreenState extends State<PrivacyConsentScreen> {
                             ? 'Before you register'
                             : 'Bago ka magparehistro'),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: _darkHeading,
                       fontSize: 24,
                       fontWeight: FontWeight.w700,
@@ -142,7 +143,7 @@ class _PrivacyConsentScreenState extends State<PrivacyConsentScreen> {
                           ? 'Review how Barangay Santolan BDRRMC collects, uses, and protects your volunteer information under RA 10173.'
                           : 'Basahin kung paano kinokolekta, ginagamit, at pinoprotektahan ng Barangay Santolan BDRRMC ang iyong datos sa ilalim ng RA 10173.',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppColors.secondaryText,
                         fontSize: 12,
                         height: 1.45,
@@ -178,7 +179,7 @@ class _PrivacyConsentScreenState extends State<PrivacyConsentScreen> {
                           _isEnglish
                               ? 'WHAT WE COLLECT & WHY'
                               : 'ANO ANG KINOKOLEKTA AT BAKIT',
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: AppColors.secondaryText,
                             fontSize: 10.5,
                             fontWeight: FontWeight.w800,
@@ -226,8 +227,8 @@ class _PrivacyConsentScreenState extends State<PrivacyConsentScreen> {
                               ? 'E-Sagip Guide AI Assistant'
                               : 'E-Sagip Guide (Katulong na AI)',
                           body: _isEnglish
-                              ? "Answers come from barangay-approved content. In an emergency call 911. Questions to the Guide are processed by Google's Gemini service, and Google may use them to improve its products. Do not type personal details."
-                              : 'Ang mga sagot ay mula sa aprubadong impormasyon ng barangay. Sa emerhensiya, tumawag sa 911. Ang mga tanong sa Guide ay pinoproseso ng Google Gemini service, at maaaring gamitin ito ng Google upang mapabuti ang kanilang mga produkto. Huwag maglagay ng personal na detalye.',
+                              ? kGuidePrivacyAndSafetyNote
+                              : 'Ang mga sagot ay mula sa aprubadong impormasyon ng barangay, ngunit maaaring hindi tumpak ang mga sagot ng AI, kaya laging i-double check ang mahahalagang tagubilin sa kaligtasan. Sa emerhensiya, tumawag sa 911. Ang mga tanong sa Guide ay pinoproseso ng Google Gemini service, at maaaring gamitin ito ng Google upang mapabuti ang kanilang mga produkto. Huwag maglagay ng personal na detalye.',
                         ),
                         const SizedBox(height: 16),
 
@@ -252,7 +253,7 @@ class _PrivacyConsentScreenState extends State<PrivacyConsentScreen> {
                               : 'Ang mga aktibong gawain, emergency contacts, evacuation centers, preparedness tips, at offline check-in/out ay pansamantalang sine-save sa iyong device upang magamit kahit walang signal at ma-sync pagbalik ng koneksyon.',
                         ),
 
-                        const Padding(
+                        Padding(
                           padding: EdgeInsets.symmetric(vertical: 18),
                           child: Divider(height: 1, color: AppColors.border),
                         ),
@@ -262,10 +263,10 @@ class _PrivacyConsentScreenState extends State<PrivacyConsentScreen> {
                             width: double.infinity,
                             padding: const EdgeInsets.all(13),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFECFDF5),
+                              color: AppColors.softGreenBg,
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
-                                color: const Color(0xFFA7F3D0),
+                                color: AppColors.softGreenBorder,
                               ),
                             ),
                             child: Row(
@@ -289,8 +290,8 @@ class _PrivacyConsentScreenState extends State<PrivacyConsentScreen> {
                                         _isEnglish
                                             ? 'Consent on file · Policy v1.1'
                                             : 'Nakatala ang pahintulot · Policy v1.1',
-                                        style: const TextStyle(
-                                          color: Color(0xFF166534),
+                                        style: TextStyle(
+                                          color: AppColors.softGreenText,
                                           fontSize: 12,
                                           fontWeight: FontWeight.w700,
                                         ),
@@ -300,8 +301,8 @@ class _PrivacyConsentScreenState extends State<PrivacyConsentScreen> {
                                         _isEnglish
                                             ? 'You accepted this privacy notice when you registered as a Barangay Santolan volunteer.'
                                             : 'Tinanggap mo ang abisong ito nang magparehistro ka bilang boluntaryo ng Barangay Santolan.',
-                                        style: const TextStyle(
-                                          color: Color(0xFF166534),
+                                        style: TextStyle(
+                                          color: AppColors.softGreenText,
                                           fontSize: 11,
                                           height: 1.4,
                                         ),
@@ -320,8 +321,8 @@ class _PrivacyConsentScreenState extends State<PrivacyConsentScreen> {
                               onPressed: () => Navigator.pop(context),
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: _primaryBlue,
-                                side: const BorderSide(
-                                  color: Color(0xFFBFDBFE),
+                                side: BorderSide(
+                                  color: AppColors.softBlueBorder,
                                 ),
                                 backgroundColor: _softBlue,
                                 shape: RoundedRectangleBorder(
@@ -449,7 +450,7 @@ class _PrivacyConsentScreenState extends State<PrivacyConsentScreen> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
+                      color: AppColors.elevatedSurface,
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(color: AppColors.border),
                     ),
@@ -469,7 +470,7 @@ class _PrivacyConsentScreenState extends State<PrivacyConsentScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
+                              Text(
                                 'Data Privacy Act (RA 10173)',
                                 style: TextStyle(
                                   color: AppColors.primaryText,
@@ -482,7 +483,7 @@ class _PrivacyConsentScreenState extends State<PrivacyConsentScreen> {
                                 _isEnglish
                                     ? 'Policy v1.1 · Contact Barangay Santolan BDRRMC anytime to correct, restore (within 60 days), or delete your volunteer records.'
                                     : 'Policy v1.1 · Makipag-ugnayan sa Barangay Santolan BDRRMC anumang oras upang itama, ibalik (sa loob ng 60 araw), o burahin ang iyong datos.',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: AppColors.secondaryText,
                                   fontSize: 10.5,
                                   height: 1.4,
@@ -530,10 +531,10 @@ class _PrivacyConsentScreenState extends State<PrivacyConsentScreen> {
           ),
         ),
         const SizedBox(width: 10),
-        const Text(
+        Text(
           'E-Sagip',
           style: TextStyle(
-            color: _brandBlue,
+            color: AppColors.isDark ? Colors.white : _brandBlue,
             fontSize: 17,
             fontWeight: FontWeight.w700,
           ),
@@ -568,7 +569,7 @@ class _PrivacyConsentScreenState extends State<PrivacyConsentScreen> {
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: const Color(0xFFF1F5F9),
+        color: AppColors.elevatedSurface,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: AppColors.border),
       ),
@@ -607,7 +608,7 @@ class _PrivacyConsentScreenState extends State<PrivacyConsentScreen> {
             children: [
               Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   color: _darkHeading,
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
@@ -616,7 +617,7 @@ class _PrivacyConsentScreenState extends State<PrivacyConsentScreen> {
               const SizedBox(height: 3),
               Text(
                 body,
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppColors.secondaryText,
                   fontSize: 11.5,
                   height: 1.45,
@@ -643,7 +644,7 @@ class _PrivacyConsentScreenState extends State<PrivacyConsentScreen> {
           color: value ? _softBlue : AppColors.background,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: value ? const Color(0xFFBFDBFE) : AppColors.border,
+            color: value ? AppColors.softBlueBorder : AppColors.border,
           ),
         ),
         child: Row(
@@ -665,7 +666,7 @@ class _PrivacyConsentScreenState extends State<PrivacyConsentScreen> {
             Expanded(
               child: Text(
                 text,
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppColors.primaryText,
                   fontSize: 12,
                   height: 1.4,

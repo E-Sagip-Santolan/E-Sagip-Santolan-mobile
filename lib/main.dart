@@ -7,6 +7,7 @@ import 'data/community_controller.dart';
 import 'data/guide_controller.dart';
 import 'data/operations_controller.dart';
 import 'data/repositories.dart';
+import 'data/settings_controller.dart';
 import 'screens/auth/auth_gate.dart';
 import 'theme/app_theme.dart';
 
@@ -14,6 +15,9 @@ void main() {
   runApp(
     MultiProvider(
       providers: [
+        ChangeNotifierProvider(
+          create: (_) => SettingsController()..initialize(),
+        ),
         ChangeNotifierProvider(
           create: (_) => AuthController(
             authRepository,
@@ -43,10 +47,32 @@ class ESagipApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    SettingsController? settings;
+    try {
+      settings = context.watch<SettingsController>();
+    } on ProviderNotFoundException {
+      settings = null;
+    }
+
+    final isDark = settings?.isDarkMode ?? false;
+    final textScale = (settings?.textScale ?? SettingsController.scaleNormal)
+        .clamp(SettingsController.scaleNormal, SettingsController.scaleExtraLarge);
+
     return MaterialApp(
       title: 'E-Sagip',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
+      themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
+      builder: (context, child) {
+        final media = MediaQuery.of(context);
+        return MediaQuery(
+          data: media.copyWith(
+            textScaler: TextScaler.linear(textScale),
+          ),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       home: const AuthGate(),
     );
   }

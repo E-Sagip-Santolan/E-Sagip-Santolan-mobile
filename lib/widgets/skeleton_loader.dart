@@ -24,7 +24,6 @@ class SkeletonBox extends StatefulWidget {
 class _SkeletonBoxState extends State<SkeletonBox>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
-  late final Animation<Color?> _colorAnimation;
 
   @override
   void initState() {
@@ -33,11 +32,6 @@ class _SkeletonBoxState extends State<SkeletonBox>
       vsync: this,
       duration: const Duration(milliseconds: 1100),
     )..repeat(reverse: true);
-
-    _colorAnimation = ColorTween(
-      begin: const Color(0xFFE2E8F0),
-      end: const Color(0xFFF1F5F9),
-    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
   }
 
   @override
@@ -49,13 +43,17 @@ class _SkeletonBoxState extends State<SkeletonBox>
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: _colorAnimation,
+      animation: _controller,
       builder: (context, child) {
+        final t = Curves.easeInOut.transform(_controller.value);
+        final color = AppColors.isDark
+            ? Color.lerp(const Color(0xFF1E293B), const Color(0xFF334155), t)
+            : Color.lerp(const Color(0xFFE2E8F0), const Color(0xFFF1F5F9), t);
         return Container(
           width: widget.width,
           height: widget.height,
           decoration: BoxDecoration(
-            color: _colorAnimation.value,
+            color: color,
             shape: widget.shape,
             borderRadius: widget.shape == BoxShape.circle
                 ? null
@@ -79,7 +77,7 @@ class FeaturedOperationSkeleton extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: AppColors.border),
       ),
-      child: const Column(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ClipRRect(
@@ -219,7 +217,7 @@ class OperationDetailSkeleton extends StatelessWidget {
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: AppColors.border),
           ),
-          child: const Column(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SkeletonBox(width: 120, height: 11, borderRadius: 6),

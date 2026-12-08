@@ -8,12 +8,12 @@ import '../../theme/app_colors.dart';
 class PendingScreen extends StatelessWidget {
   const PendingScreen({super.key});
 
-  static const _amberBg = Color(0xFFFEF3C7);
-  static const _amberBorder = Color(0xFFFDE68A);
+  static Color get _amberBg => AppColors.softAmberBg;
+  static Color get _amberBorder => AppColors.softAmberBorder;
   static const _amberIcon = Color(0xFFD97706);
-  static const _infoBg = Color(0xFFEFF6FF);
-  static const _infoBorder = Color(0xFFBFDBFE);
-  static const _infoIconBg = Color(0xFFDBEAFE);
+  static Color get _infoBg => AppColors.softBlueBg;
+  static Color get _infoBorder => AppColors.softBlueBorder;
+  static Color get _infoIconBg => AppColors.softBlueBg;
   static const _infoIconColor = Color(0xFF2563EB);
   static const _infoTitleColor = Color(0xFF475569);
 
@@ -125,7 +125,7 @@ class PendingScreen extends StatelessWidget {
                           const SizedBox(height: 14),
 
                           // Title
-                          const Text(
+                          Text(
                             'Pending approval',
                             textAlign: TextAlign.center,
                             style: TextStyle(
@@ -138,7 +138,7 @@ class PendingScreen extends StatelessWidget {
                           const SizedBox(height: 7),
 
                           // Subtitle
-                          const Text(
+                          Text(
                             'An administrator is reviewing your registration.',
                             textAlign: TextAlign.center,
                             style: TextStyle(
@@ -181,7 +181,7 @@ class PendingScreen extends StatelessWidget {
                                   ),
                                 ),
                                 const SizedBox(width: 11),
-                                const Expanded(
+                                Expanded(
                                   child: Column(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
@@ -295,7 +295,7 @@ class PendingScreen extends StatelessWidget {
                         onPressed: authController.loading
                             ? null
                             : () => _logout(context),
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.close_rounded,
                           size: 22,
                           color: AppColors.secondaryText,

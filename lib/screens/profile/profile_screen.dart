@@ -2,11 +2,13 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../data/app_version.dart';
 import '../../data/attendance_controller.dart';
 import '../../data/auth_controller.dart';
 import '../../data/community_controller.dart';
 import '../../data/guide_controller.dart';
 import '../../data/operations_controller.dart';
+import '../../data/settings_controller.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/google_sign_in_button.dart';
 import '../../widgets/skeleton_loader.dart';
@@ -27,11 +29,12 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   static const _primaryBlue = Color(0xFF2563EB);
-  static const _darkHeading = Color(0xFF0F172A);
+  static Color get _darkHeading => AppColors.darkHeading;
   static const _mutedIcon = Color(0xFF94A3B8);
 
   bool _isInitialProfileLoading = false;
   bool _linkingGoogle = false;
+  bool _isLoggingOut = false;
 
   @override
   void initState() {
@@ -143,6 +146,317 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  SettingsController? _maybeSettings(BuildContext context) {
+    try {
+      return Provider.of<SettingsController>(context);
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
+  Widget _buildTextSizeCard(
+    BuildContext context,
+    SettingsController? settings,
+  ) {
+    final currentScale = settings?.textScale ?? SettingsController.scaleNormal;
+    final options = <({String label, double scale, double previewSize})>[
+      (label: 'Normal', scale: SettingsController.scaleNormal, previewSize: 12),
+      (label: 'Large', scale: SettingsController.scaleLarge, previewSize: 14),
+      (
+        label: 'Extra Large',
+        scale: SettingsController.scaleExtraLarge,
+        previewSize: 16,
+      ),
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: AppColors.softBlueBg,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.text_fields_rounded,
+                  size: 18,
+                  color: _primaryBlue,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Text Size',
+                      style: TextStyle(
+                        color: AppColors.darkHeading,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      'Readable size up to senior-friendly standard',
+                      style: TextStyle(
+                        color: AppColors.secondaryText,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: options.map((opt) {
+              final selected = (currentScale - opt.scale).abs() < 0.05;
+              return Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    right: opt.scale == SettingsController.scaleExtraLarge
+                        ? 0
+                        : 8,
+                  ),
+                  child: Material(
+                    color: selected
+                        ? AppColors.softBlueBg
+                        : AppColors.elevatedSurface,
+                    borderRadius: BorderRadius.circular(12),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        settings?.setTextScale(opt.scale);
+                      },
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 44),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: selected
+                                  ? _primaryBlue
+                                  : AppColors.border,
+                              width: selected ? 1.5 : 1,
+                            ),
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                'Aa',
+                                style: TextStyle(
+                                  color: selected
+                                      ? _primaryBlue
+                                      : AppColors.darkHeading,
+                                  fontSize: opt.previewSize,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                opt.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: selected
+                                      ? _primaryBlue
+                                      : AppColors.secondaryText,
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showLogoutConfirmDialog(BuildContext context) async {
+    var loggingOut = false;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) {
+          return PopScope(
+            canPop: !loggingOut,
+            child: Dialog(
+              backgroundColor: AppColors.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 52,
+                      height: 52,
+                      decoration: BoxDecoration(
+                        color: AppColors.softRedBg,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: AppColors.softRedBorder),
+                      ),
+                      child: const Icon(
+                        Icons.logout_rounded,
+                        size: 26,
+                        color: Color(0xFFDC2626),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'Log out?',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: _darkHeading,
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Are you sure you want to log out of your E-Sagip account on this device?',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: AppColors.secondaryText,
+                        fontSize: 12.5,
+                        height: 1.45,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 46,
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFDC2626),
+                          disabledBackgroundColor: AppColors.softRedBorder,
+                          foregroundColor: Colors.white,
+                          disabledForegroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        onPressed: loggingOut
+                            ? null
+                            : () async {
+                                setDialogState(() => loggingOut = true);
+                                if (mounted) {
+                                  setState(() => _isLoggingOut = true);
+                                }
+                                final ops = context.read<OperationsController>();
+                                final att = context.read<AttendanceController>();
+                                final comm = context.read<CommunityController>();
+                                final guide = context.read<GuideController>();
+                                final auth = context.read<AuthController>();
+
+                                ops.reset();
+                                att.reset();
+                                comm.reset();
+                                guide.reset();
+                                await auth.logout();
+
+                                if (mounted) {
+                                  setState(() => _isLoggingOut = false);
+                                }
+                                if (dialogContext.mounted) {
+                                  Navigator.pop(dialogContext);
+                                }
+                              },
+                        child: loggingOut
+                            ? const Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  SizedBox(width: 10),
+                                  Text(
+                                    'Logging out...',
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : const Text(
+                                'Log out',
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 44,
+                      child: TextButton(
+                        style: TextButton.styleFrom(
+                          backgroundColor: AppColors.elevatedSurface,
+                          foregroundColor: AppColors.primaryText,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        onPressed: loggingOut
+                            ? null
+                            : () => Navigator.pop(dialogContext),
+                        child: const Text(
+                          'Cancel',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Future<void> _showDeactivateAccountDialog(BuildContext context) async {
     final passwordController = TextEditingController();
     var obscurePassword = true;
@@ -171,9 +485,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         width: 48,
                         height: 48,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFEF2F2),
+                          color: AppColors.softRedBg,
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: const Color(0xFFFECACA)),
+                          border: Border.all(color: AppColors.softRedBorder),
                         ),
                         child: const Icon(
                           Icons.person_off_outlined,
@@ -183,7 +497,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    const Text(
+                    Text(
                       'Deactivate account?',
                       textAlign: TextAlign.center,
                       style: TextStyle(
@@ -193,7 +507,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    const Text(
+                    Text(
                       'Deactivating your account cancels any future operation sign-ups and signs you out immediately. You have 60 days to request recovery from Barangay Santolan BDRRMC before personal data is permanently anonymized under RA 10173.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
@@ -224,11 +538,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: AppColors.border),
+                          borderSide: BorderSide(color: AppColors.border),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: AppColors.border),
+                          borderSide: BorderSide(color: AppColors.border),
                         ),
                         suffixIcon: IconButton(
                           icon: Icon(
@@ -254,7 +568,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 : () => Navigator.pop(dialogContext),
                             style: OutlinedButton.styleFrom(
                               foregroundColor: AppColors.secondaryText,
-                              side: const BorderSide(color: AppColors.border),
+                              side: BorderSide(color: AppColors.border),
                               padding: const EdgeInsets.symmetric(vertical: 12),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),
@@ -394,20 +708,70 @@ class _ProfileScreenState extends State<ProfileScreen> {
             // Header
             Container(
               color: AppColors.surface,
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
-              child: const Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'My Profile',
-                      style: TextStyle(
-                        color: _darkHeading,
-                        fontSize: 24,
-                        fontWeight: FontWeight.w800,
+              padding: const EdgeInsets.fromLTRB(20, 14, 16, 12),
+              child: Builder(
+                builder: (headerContext) {
+                  final settings = _maybeSettings(headerContext);
+                  final isDark = settings?.isDarkMode ?? false;
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'My Profile',
+                          style: TextStyle(
+                            color: AppColors.darkHeading,
+                            fontSize: 24,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                ],
+                      Text(
+                        kAppVersionLabel,
+                        style: TextStyle(
+                          color: AppColors.secondaryText,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.2,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Tooltip(
+                        message: isDark
+                            ? 'Switch to Light Mode'
+                            : 'Switch to Dark Mode',
+                        child: Material(
+                          color: AppColors.elevatedSurface,
+                          borderRadius: BorderRadius.circular(12),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () {
+                              HapticFeedback.lightImpact();
+                              settings?.toggleDarkMode();
+                            },
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                minWidth: 44,
+                                minHeight: 44,
+                              ),
+                              child: Center(
+                                child: Icon(
+                                  isDark
+                                      ? Icons.light_mode_rounded
+                                      : Icons.dark_mode_outlined,
+                                  size: 20,
+                                  color: isDark
+                                      ? const Color(0xFFFBBF24)
+                                      : AppColors.darkHeading,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
 
@@ -429,15 +793,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             Container(
                               width: 60,
                               height: 60,
-                              decoration: const BoxDecoration(
-                                color: Color(0xFFFEF3C7),
+                              decoration: BoxDecoration(
+                                color: AppColors.softAmberBg,
                                 shape: BoxShape.circle,
                               ),
                               child: Center(
                                 child: Text(
                                   _initials(name),
-                                  style: const TextStyle(
-                                    color: Color(0xFF78350F),
+                                  style: TextStyle(
+                                    color: AppColors.softAmberText,
                                     fontSize: 20,
                                     fontWeight: FontWeight.w800,
                                   ),
@@ -474,7 +838,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             children: [
                               Text(
                                 name,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: _darkHeading,
                                   fontSize: 19,
                                   fontWeight: FontWeight.w700,
@@ -485,7 +849,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 userId != null
                                     ? 'Community Volunteer · ID $userId'
                                     : 'Community Volunteer',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: AppColors.secondaryText,
                                   fontSize: 12,
                                 ),
@@ -524,25 +888,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                         vertical: 3,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFFECFDF5),
+                                        color: AppColors.softGreenBg,
                                         borderRadius: BorderRadius.circular(99),
                                         border: Border.all(
-                                          color: const Color(0xFF86EFAC),
+                                          color: AppColors.softGreenBorder,
                                         ),
                                       ),
-                                      child: const Row(
+                                      child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           Icon(
                                             Icons.verified_rounded,
                                             size: 12,
-                                            color: Color(0xFF15803D),
+                                            color: AppColors.softGreenText,
                                           ),
-                                          SizedBox(width: 4),
+                                          const SizedBox(width: 4),
                                           Text(
                                             'Verified',
                                             style: TextStyle(
-                                              color: Color(0xFF166534),
+                                              color: AppColors.softGreenText,
                                               fontSize: 10.5,
                                               fontWeight: FontWeight.w800,
                                             ),
@@ -564,9 +928,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFFFBEB),
+                        color: AppColors.softAmberBg,
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFFFDE68A)),
+                        border: Border.all(color: AppColors.softAmberBorder),
                       ),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -575,13 +939,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             width: 36,
                             height: 36,
                             decoration: BoxDecoration(
-                              color: const Color(0xFFFEF3C7),
+                              color: AppColors.isDark
+                                  ? const Color(0xFF451A03)
+                                  : AppColors.softAmberBg,
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.mark_email_unread_outlined,
                               size: 19,
-                              color: Color(0xFFB45309),
+                              color: AppColors.softAmberText,
                             ),
                           ),
                           const SizedBox(width: 11),
@@ -589,19 +955,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
+                                Text(
                                   'Verify your email (Optional)',
                                   style: TextStyle(
-                                    color: Color(0xFF92400E),
+                                    color: AppColors.softAmberText,
                                     fontSize: 13,
                                     fontWeight: FontWeight.w800,
                                   ),
                                 ),
                                 const SizedBox(height: 3),
-                                const Text(
+                                Text(
                                   'Confirm your email with a 6-digit code to add a Verified badge and make password recovery easier.',
                                   style: TextStyle(
-                                    color: Color(0xFF92400E),
+                                    color: AppColors.softAmberText,
                                     fontSize: 11.5,
                                     height: 1.4,
                                   ),
@@ -647,12 +1013,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                     decoration: BoxDecoration(
                       color: isAvailable
-                          ? const Color(0xFFECFDF5)
-                          : const Color(0xFFF1F5F9),
+                          ? AppColors.softGreenBg
+                          : AppColors.elevatedSurface,
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
                         color: isAvailable
-                            ? const Color(0xFFA7F3D0)
+                            ? AppColors.softGreenBorder
                             : AppColors.border,
                       ),
                     ),
@@ -676,7 +1042,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 : availability == 'on_operation'
                                     ? 'Currently on operation'
                                     : 'Unavailable to volunteer',
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: _darkHeading,
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
@@ -716,14 +1082,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               Text(
                                 attendanceController.totalHours
                                     .toStringAsFixed(2),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: _darkHeading,
                                   fontSize: 22,
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
                               const SizedBox(height: 3),
-                              const Text(
+                              Text(
                                 'Total hours',
                                 style: TextStyle(
                                   color: AppColors.secondaryText,
@@ -743,14 +1109,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             children: [
                               Text(
                                 '$confirmedOpsCount',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: _darkHeading,
                                   fontSize: 22,
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
                               const SizedBox(height: 3),
-                              const Text(
+                              Text(
                                 'Operations',
                                 style: TextStyle(
                                   color: AppColors.secondaryText,
@@ -768,7 +1134,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   // Skills & certifications
                   Row(
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           'Skills & certifications',
                           style: TextStyle(
@@ -814,7 +1180,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       border: Border.all(color: AppColors.border),
                     ),
                     child: skills.isEmpty
-                        ? const Text(
+                        ? Text(
                             'No skills added yet.',
                             style: TextStyle(
                               color: AppColors.secondaryText,
@@ -831,22 +1197,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   vertical: 8,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFEFF6FF),
+                                  color: AppColors.softBlueBg,
                                   borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: AppColors.softBlueBorder,
+                                  ),
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    const Icon(
+                                    Icon(
                                       Icons.verified_outlined,
                                       size: 14,
-                                      color: _primaryBlue,
+                                      color: AppColors.softBlueFg,
                                     ),
                                     const SizedBox(width: 6),
                                     Text(
                                       skill,
-                                      style: const TextStyle(
-                                        color: _primaryBlue,
+                                      style: TextStyle(
+                                        color: AppColors.softBlueFg,
                                         fontSize: 12,
                                         fontWeight: FontWeight.w700,
                                       ),
@@ -860,7 +1229,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   const SizedBox(height: 20),
 
                   // Account details card
-                  const Text(
+                  Text(
                     'Volunteer details',
                     style: TextStyle(
                       color: _darkHeading,
@@ -888,16 +1257,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     vertical: 3,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFECFDF5),
+                                    color: AppColors.softGreenBg,
                                     borderRadius: BorderRadius.circular(99),
                                     border: Border.all(
-                                      color: const Color(0xFF86EFAC),
+                                      color: AppColors.softGreenBorder,
                                     ),
                                   ),
-                                  child: const Text(
+                                  child: Text(
                                     'Verified',
                                     style: TextStyle(
-                                      color: Color(0xFF166534),
+                                      color: AppColors.softGreenText,
                                       fontSize: 10.5,
                                       fontWeight: FontWeight.w800,
                                     ),
@@ -924,26 +1293,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   ),
                                 ),
                         ),
-                        const Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.border),
+                        Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.border),
                         _detailTile(
                           Icons.phone_outlined,
                           'Contact Number',
                           contact,
                         ),
-                        const Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.border),
+                        Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.border),
                         _detailTile(
                           Icons.location_on_outlined,
                           'Address / Area',
                           address,
                         ),
-                        const Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.border),
+                        Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.border),
                         _detailTile(
                           Icons.calendar_today_outlined,
                           'Birth Date',
                           birthDate,
                         ),
                         if (training.isNotEmpty) ...[
-                          const Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.border),
+                          Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.border),
                           _detailTile(
                             Icons.school_outlined,
                             'Training',
@@ -963,12 +1332,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       borderRadius: BorderRadius.circular(18),
                       border: Border.all(
                         color: authController.isGoogleLinked
-                            ? const Color(0xFF86EFAC)
+                            ? AppColors.softGreenBorder
                             : AppColors.border,
                       ),
                     ),
                     child: authController.isGoogleLinked
-                        ? const Row(
+                        ? Row(
                             children: [
                               Icon(
                                 Icons.check_circle_rounded,
@@ -983,7 +1352,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     Text(
                                       'Google account linked',
                                       style: TextStyle(
-                                        color: Color(0xFF166534),
+                                        color: AppColors.softGreenText,
                                         fontSize: 13,
                                         fontWeight: FontWeight.w800,
                                       ),
@@ -1004,7 +1373,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         : Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
+                              Text(
                                 'Google Sign-In (Optional)',
                                 style: TextStyle(
                                   color: _darkHeading,
@@ -1013,7 +1382,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 ),
                               ),
                               const SizedBox(height: 4),
-                              const Text(
+                              Text(
                                 'Link your matching Gmail address for faster sign-in and instant email verification.',
                                 style: TextStyle(
                                   color: AppColors.secondaryText,
@@ -1032,6 +1401,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ],
                           ),
                   ),
+                  const SizedBox(height: 18),
+
+                  // Text Size accessibility card
+                  _buildTextSizeCard(context, _maybeSettings(context)),
                   const SizedBox(height: 18),
 
                   // Settings & Privacy menu card
@@ -1056,7 +1429,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             );
                           },
                         ),
-                        const Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.border),
+                        Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.border),
                         _menuTile(
                           icon: Icons.how_to_reg_outlined,
                           label: 'Attendance',
@@ -1069,13 +1442,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             );
                           },
                         ),
-                        const Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.border),
+                        Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.border),
                         _menuTile(
                           icon: Icons.account_circle_outlined,
                           label: 'Personal Information',
                           onTap: () => _openEditProfile(context),
                         ),
-                        const Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.border),
+                        Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.border),
                         _menuTile(
                           icon: Icons.vpn_key_outlined,
                           label: 'Change Password',
@@ -1089,7 +1462,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             );
                           },
                         ),
-                        const Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.border),
+                        Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.border),
                         _menuTile(
                           icon: Icons.devices_other_rounded,
                           label: 'Log out all devices',
@@ -1103,7 +1476,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             );
                           },
                         ),
-                        const Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.border),
+                        Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.border),
                         _menuTile(
                           icon: Icons.lock_outline_rounded,
                           label: 'Privacy & security',
@@ -1117,7 +1490,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             );
                           },
                         ),
-                        const Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.border),
+                        Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.border),
                         _menuTile(
                           icon: Icons.person_off_outlined,
                           label: 'Deactivate account',
@@ -1134,26 +1507,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     height: 48,
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
-                        backgroundColor: const Color(0xFFFEF2F2),
-                        foregroundColor: const Color(0xFFDC2626),
-                        side: const BorderSide(color: Color(0xFFFECACA)),
+                        backgroundColor: AppColors.softRedBg,
+                        foregroundColor: AppColors.softRedText,
+                        side: BorderSide(color: AppColors.softRedBorder),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
                         ),
                       ),
-                      onPressed: authController.loading
+                      onPressed: _isLoggingOut
                           ? null
-                          : () async {
-                              context.read<OperationsController>().reset();
-                              context.read<AttendanceController>().reset();
-                              context.read<CommunityController>().reset();
-                              context.read<GuideController>().reset();
-                              await context.read<AuthController>().logout();
-                            },
-                      icon: const Icon(Icons.logout_rounded, size: 19),
-                      label: const Text(
-                        'Log out',
-                        style: TextStyle(
+                          : () => _showLogoutConfirmDialog(context),
+                      icon: _isLoggingOut
+                          ? SizedBox(
+                              width: 17,
+                              height: 17,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: AppColors.softRedText,
+                              ),
+                            )
+                          : const Icon(Icons.logout_rounded, size: 19),
+                      label: Text(
+                        _isLoggingOut ? 'Logging out...' : 'Log out',
+                        style: const TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
                         ),
@@ -1188,7 +1564,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               children: [
                 Text(
                   label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppColors.secondaryText,
                     fontSize: 10.5,
                     fontWeight: FontWeight.w600,
@@ -1197,7 +1573,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 const SizedBox(height: 2),
                 Text(
                   value.isEmpty ? 'Not provided' : value,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: _darkHeading,
                     fontSize: 13,
                     fontWeight: FontWeight.w600,

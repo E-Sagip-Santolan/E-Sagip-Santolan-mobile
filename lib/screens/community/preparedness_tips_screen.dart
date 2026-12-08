@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../../data/community_controller.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/chatbot_fab.dart';
-import '../../widgets/server_wakeup_banner.dart';
 import 'community_widgets.dart';
 
 class PreparednessTipsScreen extends StatefulWidget {
@@ -21,7 +20,7 @@ class PreparednessTipsScreen extends StatefulWidget {
 
 class _PreparednessTipsScreenState extends State<PreparednessTipsScreen> {
   static const _primaryBlue = Color(0xFF2563EB);
-  static const _darkHeading = Color(0xFF0F172A);
+  static Color get _darkHeading => AppColors.darkHeading;
 
   late String _selectedFilter;
 
@@ -49,15 +48,15 @@ class _PreparednessTipsScreenState extends State<PreparednessTipsScreen> {
   (Color bg, Color fg) _badgeColors(Map<String, dynamic> tip) {
     final badge = _badgeLabel(tip).toLowerCase();
     if (badge.contains('earthquake') || badge.contains('alert')) {
-      return (const Color(0xFFFEF2F2), const Color(0xFFDC2626));
+      return (AppColors.softRedBg, const Color(0xFFDC2626));
     }
     if (badge.contains('during') || badge.contains('flood')) {
-      return (const Color(0xFFFFFBEB), const Color(0xFFD97706));
+      return (AppColors.softAmberBg, const Color(0xFFD97706));
     }
     if (badge.contains('after') || badge.contains('recovery')) {
       return (const Color(0xFFF0FDF4), const Color(0xFF16A34A));
     }
-    return (const Color(0xFFEFF6FF), _primaryBlue);
+    return (AppColors.softBlueBg, _primaryBlue);
   }
 
   bool _matchesFilter(Map<String, dynamic> tip, String filter) {
@@ -93,11 +92,11 @@ class _PreparednessTipsScreenState extends State<PreparednessTipsScreen> {
         allTips.where((tip) => _matchesFilter(tip, _selectedFilter)).toList();
 
     final filters = [
-      ('All', const Color(0xFFEFF6FF), _primaryBlue),
-      ('Before', const Color(0xFFEFF6FF), _primaryBlue),
-      ('During', const Color(0xFFFFFBEB), const Color(0xFFD97706)),
+      ('All', AppColors.softBlueBg, _primaryBlue),
+      ('Before', AppColors.softBlueBg, _primaryBlue),
+      ('During', AppColors.softAmberBg, const Color(0xFFD97706)),
       ('After', const Color(0xFFF0FDF4), const Color(0xFF16A34A)),
-      ('Flood', const Color(0xFFF1F5F9), AppColors.secondaryText),
+      ('Flood', AppColors.elevatedSurface, AppColors.secondaryText),
     ];
 
     return Scaffold(
@@ -120,23 +119,7 @@ class _PreparednessTipsScreenState extends State<PreparednessTipsScreen> {
                       padding: const EdgeInsets.fromLTRB(16, 14, 16, 92),
                       children: [
                         if (controller.isLoadingTips && allTips.isEmpty)
-                          Column(
-                            children: [
-                              if (controller.isWakingServer)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 12),
-                                  child: ServerWakeUpBanner(
-                                    onContinueOffline: () {
-                                      ServerWakeUpBanner.maybeEnterOfflineMode(
-                                        context,
-                                      );
-                                      controller.useCachedDataOffline();
-                                    },
-                                  ),
-                                ),
-                              const CommunityListSkeleton(count: 4),
-                            ],
-                          )
+                          const CommunityListSkeleton(count: 4)
                         else if (controller.tipsError != null &&
                             allTips.isEmpty)
                           CommunityErrorState(
@@ -258,7 +241,7 @@ class _PreparednessTipsScreenState extends State<PreparednessTipsScreen> {
           const SizedBox(height: 6),
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               color: _darkHeading,
               fontSize: 13.5,
               fontWeight: FontWeight.w700,
@@ -269,7 +252,7 @@ class _PreparednessTipsScreenState extends State<PreparednessTipsScreen> {
             const SizedBox(height: 5),
             Text(
               body,
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppColors.secondaryText,
                 fontSize: 11.5,
                 height: 1.4,
@@ -296,7 +279,7 @@ class _PreparednessTipsScreenState extends State<PreparednessTipsScreen> {
                     Expanded(
                       child: Text(
                         item,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: _darkHeading,
                           fontSize: 10.5,
                           fontWeight: FontWeight.w500,

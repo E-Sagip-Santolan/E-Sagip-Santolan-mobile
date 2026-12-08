@@ -74,6 +74,7 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     final screens = [
       HomeScreen(onNavigateToTab: _selectTab),
       const OperationsScreen(),
@@ -142,7 +143,7 @@ class _HomeShellState extends State<HomeShell> {
         ],
       ),
       bottomNavigationBar: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: AppColors.surface,
           border: Border(
             top: BorderSide(color: AppColors.border, width: 1),
@@ -213,10 +214,10 @@ class _HomeShellState extends State<HomeShell> {
     required int pendingCount,
     required bool isSyncing,
   }) {
-    final bg = isOffline ? const Color(0xFFFFFBEB) : const Color(0xFFEFF6FF);
+    final bg = isOffline ? AppColors.softAmberBg : AppColors.softBlueBg;
     final border =
-        isOffline ? const Color(0xFFFDE68A) : const Color(0xFFBFDBFE);
-    final fg = isOffline ? const Color(0xFF92400E) : const Color(0xFF1E40AF);
+        isOffline ? AppColors.softAmberBorder : AppColors.softBlueBorder;
+    final fg = isOffline ? AppColors.softAmberText : AppColors.softBlueFg;
 
     final label = isOffline
         ? (pendingCount > 0

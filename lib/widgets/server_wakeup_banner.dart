@@ -1,3 +1,4 @@
+import '../theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -48,7 +49,7 @@ class ServerWakeUpBanner extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Row(
+          Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Icon(
@@ -61,7 +62,7 @@ class ServerWakeUpBanner extends StatelessWidget {
                 child: Text(
                   serverWakeUpMessage,
                   style: TextStyle(
-                    color: Color(0xFF334155),
+                    color: AppColors.primaryText,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                     height: 1.35,
@@ -81,8 +82,8 @@ class ServerWakeUpBanner extends StatelessWidget {
                 },
                 style: OutlinedButton.styleFrom(
                   foregroundColor: const Color(0xFF2563EB),
-                  side: const BorderSide(color: Color(0xFFBFDBFE)),
-                  backgroundColor: const Color(0xFFEFF6FF),
+                  side: BorderSide(color: AppColors.softBlueBorder),
+                  backgroundColor: AppColors.softBlueBg,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),

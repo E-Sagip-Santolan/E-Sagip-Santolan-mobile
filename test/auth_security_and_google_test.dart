@@ -438,11 +438,11 @@ void main() {
         await tester.enterText(find.byType(TextFormField).at(1), '123456');
         await tester.enterText(
           find.byType(TextFormField).at(2),
-          'NewPassword456',
+          'NewPassword456!',
         );
         await tester.enterText(
           find.byType(TextFormField).at(3),
-          'NewPassword456',
+          'NewPassword456!',
         );
 
         final resetBtn = find.widgetWithText(FilledButton, 'Reset Password');
@@ -456,7 +456,7 @@ void main() {
         // 2. Change Password flow
         final loginFuture = authController.login(
           email: 'juan@example.com',
-          password: 'NewPassword456',
+          password: 'NewPassword456!',
         );
         await tester.pump(const Duration(seconds: 2));
         await loginFuture;
@@ -473,15 +473,15 @@ void main() {
 
         await tester.enterText(
           find.byType(TextFormField).at(0),
-          'NewPassword456',
+          'NewPassword456!',
         );
         await tester.enterText(
           find.byType(TextFormField).at(1),
-          'BetterPass789',
+          'BetterPass789!',
         );
         await tester.enterText(
           find.byType(TextFormField).at(2),
-          'BetterPass789',
+          'BetterPass789!',
         );
 
         final updateBtn = find.widgetWithText(FilledButton, 'Update Password');

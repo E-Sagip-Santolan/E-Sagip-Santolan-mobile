@@ -50,7 +50,10 @@ class CommunityController extends ChangeNotifier {
   ) {
     final list = source.where((item) {
       final status = item['status']?.toString().toLowerCase();
-      return status == null || status.isEmpty || status == 'published';
+      final type = item['type']?.toString().toLowerCase();
+      final isPublished =
+          status == null || status.isEmpty || status == 'published';
+      return isPublished && type != 'emergency_alert';
     }).toList();
     list.sort((a, b) => _itemTimestamp(b).compareTo(_itemTimestamp(a)));
     return list;
@@ -58,14 +61,44 @@ class CommunityController extends ChangeNotifier {
 
   List<Map<String, dynamic>> get publishedItems => _sortedPublished(items);
 
-  List<Map<String, dynamic>> get emergencyAlerts =>
-      publishedItems.where((i) => i['type'] == 'emergency_alert').toList();
-
   List<Map<String, dynamic>> get announcements =>
       publishedItems.where((i) => i['type'] == 'announcement').toList();
 
   List<Map<String, dynamic>> get advisories =>
       publishedItems.where((i) => i['type'] == 'advisory').toList();
+
+  /// Returns the primary emergency contact from the API/cache:
+  /// 1. Contact flagged `is_primary == true` (or `1`)
+  /// 2. First BDRRMC / Command Center / Barangay contact with a phone number
+  /// 3. First contact with a phone number
+  Map<String, dynamic>? get primaryEmergencyContact {
+    if (emergencyContacts.isEmpty) return null;
+
+    for (final c in emergencyContacts) {
+      final isPrimary = c['is_primary'] == true || c['is_primary'] == 1;
+      final phone = c['phone_number']?.toString().trim() ?? '';
+      if (isPrimary && phone.isNotEmpty) return c;
+    }
+
+    for (final c in emergencyContacts) {
+      final phone = c['phone_number']?.toString().trim() ?? '';
+      if (phone.isEmpty) continue;
+      final cat = c['category']?.toString().toLowerCase() ?? '';
+      final name = c['name']?.toString().toLowerCase() ?? '';
+      if (cat.contains('bdrrmc') ||
+          name.contains('command center') ||
+          name.contains('bdrrmc') ||
+          name.contains('barangay')) {
+        return c;
+      }
+    }
+
+    for (final c in emergencyContacts) {
+      final phone = c['phone_number']?.toString().trim() ?? '';
+      if (phone.isNotEmpty) return c;
+    }
+    return emergencyContacts.first;
+  }
 
   String _formatError(Object e) {
     if (e is ApiException) {

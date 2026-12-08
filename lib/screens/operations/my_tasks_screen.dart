@@ -5,7 +5,6 @@ import 'package:provider/provider.dart';
 import '../../data/attendance_controller.dart';
 import '../../data/operations_controller.dart';
 import '../../theme/app_colors.dart';
-import '../../widgets/server_wakeup_banner.dart';
 import '../../widgets/skeleton_loader.dart';
 import '../attendance/attendance_screen.dart';
 import '../attendance/check_in_screen.dart';
@@ -23,7 +22,7 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
   static const _primaryBlue = Color(0xFF2563EB);
   static const _buttonBlue = Color(0xFF3B82F6);
   static const _checkOutGreen = Color(0xFF22C55E);
-  static const _darkHeading = Color(0xFF0F172A);
+  static Color get _darkHeading => AppColors.darkHeading;
   static const _mutedIcon = Color(0xFF94A3B8);
 
   static const _shortMonths = [
@@ -158,29 +157,29 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
     String? actionLabel;
 
     if (status == 'confirmed') {
-      bg = const Color(0xFFECFDF5);
-      border = const Color(0xFF86EFAC);
+      bg = AppColors.softGreenBg;
+      border = AppColors.softGreenBorder;
       iconColor = const Color(0xFF15803D);
-      titleColor = const Color(0xFF166534);
+      titleColor = AppColors.softGreenText;
       icon = Icons.verified_rounded;
       title = "Cleared & Confirmed by BDRRMC — you're all set!";
       subtitle = hours > 0
           ? 'Your ${hours.toStringAsFixed(2)} duty hours have been approved by Barangay Santolan BDRRMC.'
           : 'Your duty hours have been approved by Barangay Santolan BDRRMC.';
     } else if (status == 'rejected') {
-      bg = const Color(0xFFFEF2F2);
-      border = const Color(0xFFFECACA);
+      bg = AppColors.softRedBg;
+      border = AppColors.softRedBorder;
       iconColor = const Color(0xFFDC2626);
-      titleColor = const Color(0xFF991B1B);
+      titleColor = AppColors.softRedText;
       icon = Icons.error_outline_rounded;
       title = 'Attendance not confirmed';
       subtitle =
           'Please contact your BDRRMC coordinator regarding your duty record.';
     } else if (isPendingSync) {
-      bg = const Color(0xFFFFFBEB);
-      border = const Color(0xFFFDE68A);
+      bg = AppColors.softAmberBg;
+      border = AppColors.softAmberBorder;
       iconColor = const Color(0xFFB45309);
-      titleColor = const Color(0xFF92400E);
+      titleColor = AppColors.softAmberText;
       icon = Icons.cloud_upload_outlined;
       title = isCheckedOut
           ? 'Check-out saved offline — waiting to sync'
@@ -189,20 +188,20 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
           'Your timestamp is saved on this device and will upload once you reconnect.';
       actionLabel = 'Sync now';
     } else if (isCheckedOut) {
-      bg = const Color(0xFFFFFBEB);
-      border = const Color(0xFFFDE68A);
+      bg = AppColors.softAmberBg;
+      border = AppColors.softAmberBorder;
       iconColor = const Color(0xFFB45309);
-      titleColor = const Color(0xFF92400E);
+      titleColor = AppColors.softAmberText;
       icon = Icons.hourglass_top_rounded;
       title = 'Checked out — waiting for BDRRMC confirmation';
       subtitle =
           'Checked out at ${_formatTime(context, checkoutAt)}. Pull down or tap Refresh to check if an admin has cleared your hours.';
       actionLabel = 'Refresh status';
     } else if (isCheckedIn) {
-      bg = const Color(0xFFEFF6FF);
-      border = const Color(0xFFBFDBFE);
+      bg = AppColors.softBlueBg;
+      border = AppColors.softBlueBorder;
       iconColor = _primaryBlue;
-      titleColor = const Color(0xFF1E3A8A);
+      titleColor = AppColors.softBlueFg;
       icon = Icons.verified_user_outlined;
       title = 'On duty — checked in at ${_formatTime(context, checkinAt)}';
       subtitle =
@@ -303,9 +302,9 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFECFDF5),
+        color: AppColors.softGreenBg,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF86EFAC)),
+        border: Border.all(color: AppColors.softGreenBorder),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -323,10 +322,10 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   "Cleared & Confirmed by BDRRMC — you're all set!",
                   style: TextStyle(
-                    color: Color(0xFF166534),
+                    color: AppColors.softGreenText,
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
                   ),
@@ -334,8 +333,8 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                 const SizedBox(height: 3),
                 Text(
                   '$opTitle · ${hours.toStringAsFixed(2)} duty hours approved by Barangay Santolan BDRRMC.',
-                  style: const TextStyle(
-                    color: Color(0xFF166534),
+                  style: TextStyle(
+                    color: AppColors.softGreenText,
                     fontSize: 11.5,
                     height: 1.4,
                   ),
@@ -350,15 +349,11 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
 
   Future<void> _openCheckIn(Map<String, dynamic> operation) async {
     HapticFeedback.lightImpact();
-    final checkedIn = await Navigator.push<bool>(
+    final checkedIn = await CheckInScreen.showModal(
       context,
-      MaterialPageRoute(
-        builder: (_) => CheckInScreen(
-          operationId: operation['id'] as int,
-          operationTitle: operation['title']?.toString(),
-          location: operation['location']?.toString(),
-        ),
-      ),
+      operationId: operation['id'] as int,
+      operationTitle: operation['title']?.toString(),
+      location: operation['location']?.toString(),
     );
     if (checkedIn == true && mounted) {
       await _refreshAll();
@@ -415,7 +410,7 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                 width: 54,
                 height: 54,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFEE2E2),
+                  color: AppColors.softRedBg,
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: const Icon(
@@ -435,7 +430,7 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Cancel your sign-up?',
                 textAlign: TextAlign.center,
                 style: TextStyle(
@@ -445,7 +440,7 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'The coordinator will be notified and your volunteer slot will be reopened for the community.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
@@ -461,24 +456,24 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                   vertical: 12,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFEFCE8),
+                  color: AppColors.softAmberBg,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFFDE68A)),
+                  border: Border.all(color: AppColors.softAmberBorder),
                 ),
-                child: const Row(
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Icon(
                       Icons.info_outline_rounded,
                       size: 18,
-                      color: Color(0xFF92400E),
+                      color: AppColors.softAmberText,
                     ),
                     SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         'Please cancel as early as possible so another volunteer can take your place.',
                         style: TextStyle(
-                          color: Color(0xFF92400E),
+                          color: AppColors.softAmberText,
                           fontSize: 11,
                           height: 1.35,
                         ),
@@ -570,6 +565,7 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     final todayLabel = MaterialLocalizations.of(context).formatFullDate(
       DateTime.now(),
     );
@@ -596,7 +592,7 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
+                                Text(
                                   'My Tasks',
                                   style: TextStyle(
                                     color: _darkHeading,
@@ -607,7 +603,7 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                                 const SizedBox(height: 2),
                                 Text(
                                   todayLabel,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     color: AppColors.secondaryText,
                                     fontSize: 12.5,
                                   ),
@@ -626,11 +622,11 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                                 );
                               },
                               style: OutlinedButton.styleFrom(
-                                foregroundColor: _primaryBlue,
-                                side: const BorderSide(
-                                  color: Color(0xFFBFDBFE),
+                                foregroundColor: AppColors.softBlueFg,
+                                backgroundColor: AppColors.softBlueBg,
+                                side: BorderSide(
+                                  color: AppColors.softBlueBorder,
                                 ),
-                                backgroundColor: const Color(0xFFEFF6FF),
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 10,
                                   vertical: 8,
@@ -659,27 +655,8 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                   ),
 
                   if (controller.isLoading && controller.myTasks.isEmpty)
-                    SliverToBoxAdapter(
-                      child: Column(
-                        children: [
-                          if (controller.isWakingServer ||
-                              (attendance?.isWakingServer ?? false))
-                            Padding(
-                              padding:
-                                  const EdgeInsets.fromLTRB(20, 14, 20, 0),
-                              child: ServerWakeUpBanner(
-                                onContinueOffline: () {
-                                  ServerWakeUpBanner.maybeEnterOfflineMode(
-                                    context,
-                                  );
-                                  controller.useCachedDataOffline();
-                                  attendance?.useCachedDataOffline();
-                                },
-                              ),
-                            ),
-                          const MyTasksSkeleton(),
-                        ],
-                      ),
+                    const SliverToBoxAdapter(
+                      child: MyTasksSkeleton(),
                     )
                   else if (controller.error != null &&
                       controller.myTasks.isEmpty)
@@ -741,7 +718,7 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                           const SizedBox(height: 24),
                           Row(
                             children: [
-                              const Expanded(
+                              Expanded(
                                 child: Text(
                                   'Upcoming duties',
                                   style: TextStyle(
@@ -795,7 +772,7 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                                 borderRadius: BorderRadius.circular(18),
                                 border: Border.all(color: AppColors.border),
                               ),
-                              child: const Text(
+                              child: Text(
                                 'No additional upcoming duties scheduled.',
                                 style: TextStyle(
                                   color: AppColors.secondaryText,
@@ -834,17 +811,17 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
               width: 52,
               height: 52,
               decoration: BoxDecoration(
-                color: const Color(0xFFF1F5F9),
+                color: AppColors.elevatedSurface,
                 borderRadius: BorderRadius.circular(15),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.calendar_today_outlined,
                 size: 24,
                 color: AppColors.secondaryText,
               ),
             ),
             const SizedBox(height: 16),
-            const Text(
+            Text(
               'No active duty',
               style: TextStyle(
                 color: _darkHeading,
@@ -858,7 +835,7 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                   ? 'Your canceled sign-up has been removed. Browse operations to find another way to help.'
                   : 'Operations you join will appear here. Browse operations to find a way to help.',
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppColors.secondaryText,
                 fontSize: 12,
                 height: 1.45,
@@ -877,7 +854,7 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                 },
                 style: OutlinedButton.styleFrom(
                   foregroundColor: _primaryBlue,
-                  side: const BorderSide(color: Color(0xFFBFDBFE)),
+                  side: BorderSide(color: AppColors.softBlueBorder),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -959,7 +936,7 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                               vertical: 5,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFFEE2E2),
+                              color: AppColors.softRedBg,
                               borderRadius: BorderRadius.circular(99),
                             ),
                             child: Row(
@@ -976,8 +953,8 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                                 const SizedBox(width: 6),
                                 Text(
                                   badgeText,
-                                  style: const TextStyle(
-                                    color: Color(0xFF991B1B),
+                                  style: TextStyle(
+                                    color: AppColors.softRedText,
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w800,
                                     letterSpacing: 0.5,
@@ -995,10 +972,10 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                               ),
                               decoration: BoxDecoration(
                                 color: attendanceStatus == 'confirmed'
-                                    ? const Color(0xFFDCFCE7)
+                                    ? AppColors.softGreenBg
                                     : attendanceStatus == 'rejected'
-                                        ? const Color(0xFFFEE2E2)
-                                        : const Color(0xFFFEF3C7),
+                                        ? AppColors.softRedBg
+                                        : AppColors.softAmberBg,
                                 borderRadius: BorderRadius.circular(99),
                               ),
                               child: Text(
@@ -1031,7 +1008,7 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                         },
                         child: Text(
                           operation['title']?.toString() ?? '',
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: _darkHeading,
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
@@ -1053,7 +1030,7 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                               startsAt != null
                                   ? '${MaterialLocalizations.of(context).formatMediumDate(startsAt.toLocal())} · ${_timeRange(context, operation)}'
                                   : _timeRange(context, operation),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: AppColors.secondaryText,
                                 fontSize: 12,
                               ),
@@ -1074,7 +1051,7 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                           Expanded(
                             child: Text(
                               operation['location']?.toString() ?? '',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: AppColors.secondaryText,
                                 fontSize: 12,
                               ),
@@ -1101,7 +1078,7 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF1F5F9),
+                          color: AppColors.elevatedSurface,
                           borderRadius: BorderRadius.circular(14),
                         ),
                         child: Row(
@@ -1136,7 +1113,7 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                                             : started
                                                 ? 'Enter the code from your coordinator'
                                                 : 'View details or cancel',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       color: _darkHeading,
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w600,
@@ -1150,8 +1127,8 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                               OutlinedButton(
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor: const Color(0xFFDC2626),
-                                  side: const BorderSide(
-                                    color: Color(0xFFFECACA),
+                                  side: BorderSide(
+                                    color: AppColors.softRedBorder,
                                   ),
                                   backgroundColor: Colors.white,
                                   padding: const EdgeInsets.symmetric(
@@ -1340,7 +1317,7 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                   decoration: BoxDecoration(
                     color: AppColors.surface,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFFECACA)),
+                    border: Border.all(color: AppColors.softRedBorder),
                   ),
                   child: Column(
                     children: [
@@ -1368,7 +1345,7 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                         padding: const EdgeInsets.symmetric(vertical: 6),
                         child: Text(
                           dayStr,
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: _darkHeading,
                             fontSize: 17,
                             fontWeight: FontWeight.w800,
@@ -1385,7 +1362,7 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                     children: [
                       Text(
                         operation['title']?.toString() ?? '',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: _darkHeading,
                           fontSize: 14.5,
                           fontWeight: FontWeight.w700,
@@ -1395,7 +1372,7 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                       Text(
                         operation['location']?.toString() ?? '',
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppColors.secondaryText,
                           fontSize: 12,
                         ),

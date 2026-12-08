@@ -5,18 +5,6 @@ class MockCommunityRepository implements CommunityRepository {
     final now = DateTime.now();
     return [
       {
-        'id': 1,
-        'type': 'emergency_alert',
-        'title': 'Orange Rainfall Warning — Marikina River Level Rising',
-        'body':
-            'Prepare go-bags and monitor Barangay Santolan BDRRMC advisories. Residents near low-lying riverbanks should stay alert for possible pre-emptive evacuation.',
-        'status': 'published',
-        'published_at':
-            now.subtract(const Duration(minutes: 2)).toIso8601String(),
-        'created_at':
-            now.subtract(const Duration(minutes: 5)).toIso8601String(),
-      },
-      {
         'id': 2,
         'type': 'announcement',
         'title': 'Relief packs available at Santolan Covered Court',

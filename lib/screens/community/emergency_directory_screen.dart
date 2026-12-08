@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../../data/community_controller.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/chatbot_fab.dart';
-import '../../widgets/server_wakeup_banner.dart';
 import 'community_widgets.dart';
 
 class EmergencyDirectoryScreen extends StatefulWidget {
@@ -16,7 +15,7 @@ class EmergencyDirectoryScreen extends StatefulWidget {
 }
 
 class _EmergencyDirectoryScreenState extends State<EmergencyDirectoryScreen> {
-  static const _darkHeading = Color(0xFF0F172A);
+  static Color get _darkHeading => AppColors.darkHeading;
   static const _redPrimary = Color(0xFFDC2626);
 
   @override
@@ -34,18 +33,18 @@ class _EmergencyDirectoryScreenState extends State<EmergencyDirectoryScreen> {
   (Color bg, Color fg) _categoryColors(String category) {
     final lower = category.toLowerCase();
     if (lower.contains('rescue') || lower.contains('emergency')) {
-      return (const Color(0xFFFEF2F2), const Color(0xFFDC2626));
+      return (AppColors.softRedBg, const Color(0xFFDC2626));
     }
     if (lower.contains('medical') || lower.contains('health')) {
       return (const Color(0xFFF0FDF4), const Color(0xFF16A34A));
     }
     if (lower.contains('fire')) {
-      return (const Color(0xFFFFFBEB), const Color(0xFFD97706));
+      return (AppColors.softAmberBg, const Color(0xFFD97706));
     }
     if (lower.contains('police') || lower.contains('peace')) {
       return (const Color(0xFFF5F3FF), const Color(0xFF7C3AED));
     }
-    return (const Color(0xFFEFF6FF), const Color(0xFF2563EB));
+    return (AppColors.softBlueBg, const Color(0xFF2563EB));
   }
 
   @override
@@ -89,23 +88,7 @@ class _EmergencyDirectoryScreenState extends State<EmergencyDirectoryScreen> {
                       padding: const EdgeInsets.fromLTRB(16, 14, 16, 92),
                       children: [
                         if (controller.isLoadingContacts && contacts.isEmpty)
-                          Column(
-                            children: [
-                              if (controller.isWakingServer)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 12),
-                                  child: ServerWakeUpBanner(
-                                    onContinueOffline: () {
-                                      ServerWakeUpBanner.maybeEnterOfflineMode(
-                                        context,
-                                      );
-                                      controller.useCachedDataOffline();
-                                    },
-                                  ),
-                                ),
-                              const CommunityListSkeleton(count: 4),
-                            ],
-                          )
+                          const CommunityListSkeleton(count: 4)
                         else if (controller.contactsError != null &&
                             contacts.isEmpty)
                           CommunityErrorState(
@@ -124,7 +107,7 @@ class _EmergencyDirectoryScreenState extends State<EmergencyDirectoryScreen> {
                             _buildHeroContactCard(primaryContact),
                             const SizedBox(height: 14),
                           ],
-                          const Text(
+                          Text(
                             'VERIFIED RESPONSE AGENCIES',
                             style: TextStyle(
                               color: AppColors.secondaryText,
@@ -162,8 +145,8 @@ class _EmergencyDirectoryScreenState extends State<EmergencyDirectoryScreen> {
   }
 
   Widget _buildHeroContactCard(Map<String, dynamic> contact) {
-    final name = contact['name']?.toString() ?? 'Santolan BDRRMC Hotline';
-    final phone = contact['phone_number']?.toString() ?? '(02) 8645-1098';
+    final name = contact['name']?.toString() ?? 'Brgy. Command Center';
+    final phone = contact['phone_number']?.toString() ?? '(02) 8551 5409';
 
     return Container(
       width: double.infinity,
@@ -310,7 +293,7 @@ class _EmergencyDirectoryScreenState extends State<EmergencyDirectoryScreen> {
                 const SizedBox(height: 4),
                 Text(
                   name,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: _darkHeading,
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
@@ -319,7 +302,7 @@ class _EmergencyDirectoryScreenState extends State<EmergencyDirectoryScreen> {
                 const SizedBox(height: 2),
                 Text(
                   subtitle,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppColors.secondaryText,
                     fontSize: 10.5,
                   ),
@@ -329,7 +312,7 @@ class _EmergencyDirectoryScreenState extends State<EmergencyDirectoryScreen> {
           ),
           const SizedBox(width: 10),
           Material(
-            color: const Color(0xFFFEF2F2),
+            color: AppColors.softRedBg,
             borderRadius: BorderRadius.circular(10),
             child: InkWell(
               borderRadius: BorderRadius.circular(10),

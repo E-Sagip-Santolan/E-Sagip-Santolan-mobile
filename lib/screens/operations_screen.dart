@@ -1,12 +1,10 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../data/operations_controller.dart';
 import '../theme/app_colors.dart';
-import '../widgets/server_wakeup_banner.dart';
+import '../widgets/operation_card.dart';
 import '../widgets/skeleton_loader.dart';
-import 'operations/operation_detail_screen.dart';
 
 class OperationsScreen extends StatefulWidget {
   const OperationsScreen({super.key});
@@ -18,12 +16,199 @@ class OperationsScreen extends StatefulWidget {
 class _OperationsScreenState extends State<OperationsScreen> {
   static const _primaryBlue = Color(0xFF2563EB);
   static const _buttonBlue = Color(0xFF3B82F6);
-  static const _darkHeading = Color(0xFF0F172A);
+  static Color get _darkHeading => AppColors.darkHeading;
   static const _mutedIcon = Color(0xFF94A3B8);
 
   final _searchController = TextEditingController();
   String _selectedCategory = 'All';
-  bool _onlyOpenSlots = false;
+  String _selectedStatus = 'All';
+
+  static const _statusOptions = <({
+    String value,
+    String label,
+    String subtitle,
+    Color dotColor,
+  })>[
+    (
+      value: 'All',
+      label: 'All Operations',
+      subtitle: 'Ordered: Open, Joined, Ongoing, Full',
+      dotColor: Color(0xFF2563EB),
+    ),
+    (
+      value: 'Open',
+      label: 'Open Operations',
+      subtitle: 'Available slots ready for signup',
+      dotColor: Color(0xFF15803D),
+    ),
+    (
+      value: 'Joined',
+      label: 'Joined Operations',
+      subtitle: 'Operations you are signed up for',
+      dotColor: Color(0xFF1D4ED8),
+    ),
+    (
+      value: 'Ongoing',
+      label: 'Ongoing Operations',
+      subtitle: 'Currently in progress',
+      dotColor: Color(0xFFC2410C),
+    ),
+    (
+      value: 'Full',
+      label: 'Full Slot Operations',
+      subtitle: 'All volunteer slots filled',
+      dotColor: Color(0xFFDC2626),
+    ),
+  ];
+
+  int _statusRank(Map<String, dynamic> op) {
+    final isSignedUp = op['is_signed_up'] == true;
+    final status = op['display_status']?.toString().toLowerCase() ?? 'scheduled';
+    final isOngoing = status == 'ongoing';
+    final isFull = op['is_full'] == true;
+
+    if (isSignedUp) return 1; // Joined
+    if (isOngoing) return 2; // Ongoing
+    if (isFull) return 3; // Full
+    return 0; // Open
+  }
+
+  String _statusCategory(Map<String, dynamic> op) {
+    return switch (_statusRank(op)) {
+      0 => 'Open',
+      1 => 'Joined',
+      2 => 'Ongoing',
+      _ => 'Full',
+    };
+  }
+
+  Future<void> _showStatusFilterSheet() async {
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFCBD5E1),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Filter Operations',
+                  style: TextStyle(
+                    color: _darkHeading,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Choose which operation status to display',
+                  style: TextStyle(
+                    color: AppColors.secondaryText,
+                    fontSize: 12,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                ..._statusOptions.map((option) {
+                  final selected = _selectedStatus == option.value;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Material(
+                      color: selected
+                          ? AppColors.softBlueBg
+                          : AppColors.background,
+                      borderRadius: BorderRadius.circular(14),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () => Navigator.pop(sheetContext, option.value),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: selected
+                                  ? _primaryBlue
+                                  : AppColors.border,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 10,
+                                height: 10,
+                                decoration: BoxDecoration(
+                                  color: option.dotColor,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      option.label,
+                                      style: TextStyle(
+                                        color: selected
+                                            ? _primaryBlue
+                                            : _darkHeading,
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    Text(
+                                      option.subtitle,
+                                      style: TextStyle(
+                                        color: AppColors.secondaryText,
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (selected)
+                                const Icon(
+                                  Icons.check_circle_rounded,
+                                  size: 20,
+                                  color: _primaryBlue,
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (picked != null && mounted) {
+      setState(() => _selectedStatus = picked);
+    }
+  }
 
   @override
   void initState() {
@@ -62,8 +247,8 @@ class _OperationsScreenState extends State<OperationsScreen> {
   ) {
     final query = _searchController.text.trim().toLowerCase();
 
-    return operations.where((op) {
-      if (_onlyOpenSlots && op['is_full'] == true) {
+    final list = operations.where((op) {
+      if (_selectedStatus != 'All' && _statusCategory(op) != _selectedStatus) {
         return false;
       }
 
@@ -97,63 +282,15 @@ class _OperationsScreenState extends State<OperationsScreen> {
 
       return true;
     }).toList();
-  }
 
-  ({IconData icon, Color bg, Color fg, String label}) _categoryStyle(
-    Map<String, dynamic> operation,
-  ) {
-    final skills = operation['skills'] as List<dynamic>? ?? [];
-    String category = 'Volunteer Operations';
-    if (skills.isNotEmpty && skills.first is Map) {
-      final cat = (skills.first as Map)['category']?.toString().trim();
-      if (cat != null && cat.isNotEmpty) category = cat;
-    }
-
-    final lower = category.toLowerCase();
-    if (lower.contains('medical') || lower.contains('health')) {
-      return (
-        icon: Icons.medical_services_outlined,
-        bg: const Color(0xFFECFDF5),
-        fg: const Color(0xFF16A34A),
-        label: category,
-      );
-    }
-    if (lower.contains('safety') || lower.contains('recovery')) {
-      return (
-        icon: Icons.waves_rounded,
-        bg: const Color(0xFFFFF7ED),
-        fg: const Color(0xFFEA580C),
-        label: category,
-      );
-    }
-    return (
-      icon: Icons.volunteer_activism_outlined,
-      bg: const Color(0xFFEFF6FF),
-      fg: _primaryBlue,
-      label: category,
-    );
-  }
-
-  String _formatDateRange(BuildContext context, Map<String, dynamic> op) {
-    final startsAt = DateTime.tryParse(op['starts_at']?.toString() ?? '');
-    final endsAt = DateTime.tryParse(op['ends_at']?.toString() ?? '');
-    if (startsAt == null) return 'Schedule TBA';
-
-    final loc = MaterialLocalizations.of(context);
-    final localStart = startsAt.toLocal();
-    final datePart = loc.formatMediumDate(localStart);
-    final startTime = loc.formatTimeOfDay(TimeOfDay.fromDateTime(localStart));
-
-    if (endsAt != null) {
-      final endTime =
-          loc.formatTimeOfDay(TimeOfDay.fromDateTime(endsAt.toLocal()));
-      return '$datePart · $startTime – $endTime';
-    }
-    return '$datePart · $startTime';
+    // Always display in order: Open -> Joined -> Ongoing -> Full
+    list.sort((a, b) => _statusRank(a).compareTo(_statusRank(b)));
+    return list;
   }
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
@@ -178,7 +315,7 @@ class _OperationsScreenState extends State<OperationsScreen> {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          const Expanded(
+                          Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -249,13 +386,13 @@ class _OperationsScreenState extends State<OperationsScreen> {
                                         const EdgeInsets.symmetric(vertical: 12),
                                     border: OutlineInputBorder(
                                       borderRadius: BorderRadius.circular(14),
-                                      borderSide: const BorderSide(
+                                      borderSide: BorderSide(
                                         color: AppColors.border,
                                       ),
                                     ),
                                     enabledBorder: OutlineInputBorder(
                                       borderRadius: BorderRadius.circular(14),
-                                      borderSide: const BorderSide(
+                                      borderSide: BorderSide(
                                         color: AppColors.border,
                                       ),
                                     ),
@@ -270,30 +407,51 @@ class _OperationsScreenState extends State<OperationsScreen> {
                               ),
                               const SizedBox(width: 10),
                               Tooltip(
-                                message: _onlyOpenSlots
-                                    ? 'Showing open slots only'
-                                    : 'Filter open slots only',
+                                message: _selectedStatus == 'All'
+                                    ? 'Filter by operation status'
+                                    : 'Filtered: $_selectedStatus',
                                 child: InkWell(
                                   borderRadius: BorderRadius.circular(14),
-                                  onTap: () => setState(
-                                    () => _onlyOpenSlots = !_onlyOpenSlots,
-                                  ),
-                                  child: Container(
-                                    width: 46,
-                                    height: 46,
-                                    decoration: BoxDecoration(
-                                      color: _onlyOpenSlots
-                                          ? _primaryBlue
-                                          : _buttonBlue,
-                                      borderRadius: BorderRadius.circular(14),
-                                    ),
-                                    child: Icon(
-                                      _onlyOpenSlots
-                                          ? Icons.filter_alt_rounded
-                                          : Icons.tune_rounded,
-                                      color: Colors.white,
-                                      size: 20,
-                                    ),
+                                  onTap: _showStatusFilterSheet,
+                                  child: Stack(
+                                    clipBehavior: Clip.none,
+                                    children: [
+                                      Container(
+                                        width: 46,
+                                        height: 46,
+                                        decoration: BoxDecoration(
+                                          color: _selectedStatus != 'All'
+                                              ? _primaryBlue
+                                              : _buttonBlue,
+                                          borderRadius:
+                                              BorderRadius.circular(14),
+                                        ),
+                                        child: Icon(
+                                          _selectedStatus != 'All'
+                                              ? Icons.filter_alt_rounded
+                                              : Icons.tune_rounded,
+                                          color: Colors.white,
+                                          size: 20,
+                                        ),
+                                      ),
+                                      if (_selectedStatus != 'All')
+                                        Positioned(
+                                          top: -2,
+                                          right: -2,
+                                          child: Container(
+                                            width: 11,
+                                            height: 11,
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFF22C55E),
+                                              shape: BoxShape.circle,
+                                              border: Border.all(
+                                                color: AppColors.background,
+                                                width: 2,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
                                   ),
                                 ),
                               ),
@@ -338,7 +496,7 @@ class _OperationsScreenState extends State<OperationsScreen> {
                                           fontWeight: FontWeight.w700,
                                           color: selected
                                               ? Colors.white
-                                              : const Color(0xFF475569),
+                                              : AppColors.secondaryText,
                                         ),
                                       ),
                                     ),
@@ -363,20 +521,49 @@ class _OperationsScreenState extends State<OperationsScreen> {
                               const SizedBox(width: 7),
                               Text(
                                 '${filtered.length} ${filtered.length == 1 ? 'operation' : 'operations'} available',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: _darkHeading,
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
-                              if (_onlyOpenSlots) ...[
+                              if (_selectedStatus != 'All') ...[
                                 const Spacer(),
-                                const Text(
-                                  'Open slots only',
-                                  style: TextStyle(
-                                    color: _primaryBlue,
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
+                                InkWell(
+                                  borderRadius: BorderRadius.circular(99),
+                                  onTap: () =>
+                                      setState(() => _selectedStatus = 'All'),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.softBlueBg,
+                                      borderRadius: BorderRadius.circular(99),
+                                      border: Border.all(
+                                        color: AppColors.softBlueBorder,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          '$_selectedStatus only',
+                                          style: const TextStyle(
+                                            color: _primaryBlue,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        const Icon(
+                                          Icons.close_rounded,
+                                          size: 13,
+                                          color: _primaryBlue,
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ],
@@ -392,24 +579,12 @@ class _OperationsScreenState extends State<OperationsScreen> {
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(20, 6, 20, 24),
                       sliver: SliverList(
-                        delegate: SliverChildListDelegate([
-                          if (controller.isWakingServer)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 12),
-                              child: ServerWakeUpBanner(
-                                onContinueOffline: () {
-                                  ServerWakeUpBanner.maybeEnterOfflineMode(
-                                    context,
-                                  );
-                                  controller.useCachedDataOffline();
-                                },
-                              ),
-                            ),
-                          const OperationCardSkeleton(),
-                          const SizedBox(height: 14),
-                          const OperationCardSkeleton(),
-                          const SizedBox(height: 14),
-                          const OperationCardSkeleton(),
+                        delegate: SliverChildListDelegate(const [
+                          OperationCardSkeleton(),
+                          SizedBox(height: 14),
+                          OperationCardSkeleton(),
+                          SizedBox(height: 14),
+                          OperationCardSkeleton(),
                         ]),
                       ),
                     )
@@ -443,26 +618,89 @@ class _OperationsScreenState extends State<OperationsScreen> {
                       child: Center(
                         child: Padding(
                           padding: const EdgeInsets.all(24),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.search_off_rounded,
-                                size: 42,
-                                color: _mutedIcon,
-                              ),
-                              const SizedBox(height: 10),
-                              Text(
-                                controller.operations.isEmpty
-                                    ? 'No available operations yet.'
-                                    : 'No operations match your filter.',
-                                style: const TextStyle(
-                                  color: AppColors.secondaryText,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 22,
+                              vertical: 28,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.surface,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 54,
+                                  height: 54,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.softBlueBg,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    controller.operations.isEmpty
+                                        ? Icons.event_available_outlined
+                                        : Icons.search_off_rounded,
+                                    size: 26,
+                                    color: _primaryBlue,
+                                  ),
                                 ),
-                              ),
-                            ],
+                                const SizedBox(height: 12),
+                                Text(
+                                  controller.operations.isEmpty
+                                      ? 'No available operations yet'
+                                      : 'No operations match your filter',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: _darkHeading,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  controller.operations.isEmpty
+                                      ? 'New Barangay Santolan BDRRMC volunteer drives will appear here once scheduled.'
+                                      : 'Try clearing your search or switching category filters to see all available drives.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: AppColors.secondaryText,
+                                    fontSize: 12.5,
+                                    height: 1.45,
+                                  ),
+                                ),
+                                if (controller.operations.isNotEmpty) ...[
+                                  const SizedBox(height: 14),
+                                  OutlinedButton(
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: _primaryBlue,
+                                      side: BorderSide(
+                                        color: AppColors.softBlueBorder,
+                                      ),
+                                      minimumSize: const Size(44, 44),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                    ),
+                                    onPressed: () {
+                                      setState(() {
+                                        _searchController.clear();
+                                        _selectedCategory = 'All';
+                                        _selectedStatus = 'All';
+                                      });
+                                    },
+                                    child: const Text(
+                                      'Reset filters',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -474,296 +712,13 @@ class _OperationsScreenState extends State<OperationsScreen> {
                         itemCount: filtered.length,
                         separatorBuilder: (_, _) => const SizedBox(height: 14),
                         itemBuilder: (context, index) =>
-                            _buildOperationCard(context, filtered[index]),
+                            OperationCard(operation: filtered[index]),
                       ),
                     ),
                 ],
               ),
             );
           },
-        ),
-      ),
-    );
-  }
-
-  Widget _buildOperationCard(
-    BuildContext context,
-    Map<String, dynamic> operation,
-  ) {
-    final skills = operation['skills'] as List<dynamic>? ?? [];
-    final isFull = operation['is_full'] == true;
-    final isSignedUp = operation['is_signed_up'] == true;
-    final totalSlots = (operation['volunteer_slots'] as num?)?.toInt() ?? 0;
-    final signedUpCount = (operation['signed_up_count'] as num?)?.toInt() ?? 0;
-    final remainingSlots =
-        (operation['remaining_slots'] as num?)?.toInt() ?? 0;
-    final status = operation['display_status']?.toString() ?? 'scheduled';
-    final progress = totalSlots > 0
-        ? (signedUpCount / totalSlots).clamp(0.0, 1.0)
-        : 0.0;
-
-    final style = _categoryStyle(operation);
-
-    final (badgeLabel, badgeBg, badgeFg) = isSignedUp
-        ? ('Joined', const Color(0xFFDBEAFE), const Color(0xFF1D4ED8))
-        : isFull
-            ? ('Full', const Color(0xFFFEE2E2), const Color(0xFFDC2626))
-            : status == 'ongoing'
-                ? ('Ongoing', const Color(0xFFFFEDD5), const Color(0xFFC2410C))
-                : ('Open', const Color(0xFFDCFCE7), const Color(0xFF15803D));
-
-    void openDetail() {
-      HapticFeedback.lightImpact();
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => OperationDetailScreen(
-            operationId: operation['id'] as int,
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: openDetail,
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Top row: category icon + status pill
-              Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: style.bg,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Icon(style.icon, size: 22, color: style.fg),
-                  ),
-                  const Spacer(),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: badgeBg,
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 6,
-                          height: 6,
-                          decoration: BoxDecoration(
-                            color: badgeFg,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          badgeLabel,
-                          style: TextStyle(
-                            color: badgeFg,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-
-              Text(
-                style.label,
-                style: const TextStyle(
-                  color: _primaryBlue,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 3),
-
-              Text(
-                operation['title']?.toString() ?? '',
-                style: const TextStyle(
-                  color: _darkHeading,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  height: 1.25,
-                ),
-              ),
-              const SizedBox(height: 10),
-
-              Row(
-                children: [
-                  const Icon(
-                    Icons.calendar_today_outlined,
-                    size: 15,
-                    color: _mutedIcon,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      _formatDateRange(context, operation),
-                      style: const TextStyle(
-                        color: AppColors.secondaryText,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-
-              Row(
-                children: [
-                  const Icon(
-                    Icons.location_on_outlined,
-                    size: 16,
-                    color: _mutedIcon,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      operation['location']?.toString() ?? '',
-                      style: const TextStyle(
-                        color: AppColors.secondaryText,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-
-              if (skills.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: skills.map((skill) {
-                    final name = skill is Map
-                        ? skill['name']?.toString() ?? ''
-                        : skill.toString();
-                    return Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF1F5F9),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        name,
-                        style: const TextStyle(
-                          color: Color(0xFF475569),
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ],
-              const SizedBox(height: 14),
-
-              // Slot progress bar + remaining text
-              Row(
-                children: [
-                  Expanded(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(99),
-                      child: LinearProgressIndicator(
-                        value: progress,
-                        minHeight: 5,
-                        backgroundColor: const Color(0xFFE2E8F0),
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          isFull ? AppColors.error : _buttonBlue,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    isFull
-                        ? 'Full ($signedUpCount/$totalSlots)'
-                        : '$remainingSlots of $totalSlots slots left',
-                    style: TextStyle(
-                      color: isFull
-                          ? AppColors.error
-                          : const Color(0xFFEA580C),
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-
-              // CTA button
-              SizedBox(
-                width: double.infinity,
-                height: 44,
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: isSignedUp
-                        ? const Color(0xFFEFF6FF)
-                        : isFull
-                            ? const Color(0xFFF1F5F9)
-                            : _buttonBlue,
-                    foregroundColor: isSignedUp
-                        ? _primaryBlue
-                        : isFull
-                            ? AppColors.secondaryText
-                            : Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  onPressed: openDetail,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        isSignedUp
-                            ? 'View signup details'
-                            : isFull
-                                ? 'Operation full — view details'
-                                : 'Sign up for this operation',
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      const Icon(Icons.arrow_forward, size: 16),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );

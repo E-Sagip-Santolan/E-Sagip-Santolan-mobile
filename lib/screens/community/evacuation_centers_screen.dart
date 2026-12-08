@@ -5,7 +5,6 @@ import 'package:provider/provider.dart';
 import '../../data/community_controller.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/chatbot_fab.dart';
-import '../../widgets/server_wakeup_banner.dart';
 import 'community_widgets.dart';
 
 class EvacuationCentersScreen extends StatefulWidget {
@@ -18,7 +17,7 @@ class EvacuationCentersScreen extends StatefulWidget {
 
 class _EvacuationCentersScreenState extends State<EvacuationCentersScreen> {
   static const _primaryBlue = Color(0xFF2563EB);
-  static const _darkHeading = Color(0xFF0F172A);
+  static Color get _darkHeading => AppColors.darkHeading;
 
   String _selectedFilter = 'all';
 
@@ -76,7 +75,7 @@ class _EvacuationCentersScreenState extends State<EvacuationCentersScreen> {
               const SizedBox(height: 6),
               Text(
                 name,
-                style: const TextStyle(
+                style: TextStyle(
                   color: _darkHeading,
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
@@ -95,7 +94,7 @@ class _EvacuationCentersScreenState extends State<EvacuationCentersScreen> {
                   Expanded(
                     child: Text(
                       address.isEmpty ? 'Barangay Santolan, Pasig City' : address,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppColors.secondaryText,
                         fontSize: 12.5,
                       ),
@@ -118,8 +117,8 @@ class _EvacuationCentersScreenState extends State<EvacuationCentersScreen> {
                 const SizedBox(height: 10),
                 Text(
                   notes,
-                  style: const TextStyle(
-                    color: Color(0xFF334155),
+                  style: TextStyle(
+                    color: AppColors.primaryText,
                     fontSize: 12.5,
                     height: 1.45,
                   ),
@@ -132,7 +131,7 @@ class _EvacuationCentersScreenState extends State<EvacuationCentersScreen> {
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         foregroundColor: _primaryBlue,
-                        side: const BorderSide(color: Color(0xFFBFDBFE)),
+                        side: BorderSide(color: AppColors.softBlueBorder),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -222,23 +221,7 @@ class _EvacuationCentersScreenState extends State<EvacuationCentersScreen> {
                       padding: const EdgeInsets.fromLTRB(16, 14, 16, 92),
                       children: [
                         if (controller.isLoadingCenters && allCenters.isEmpty)
-                          Column(
-                            children: [
-                              if (controller.isWakingServer)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 12),
-                                  child: ServerWakeUpBanner(
-                                    onContinueOffline: () {
-                                      ServerWakeUpBanner.maybeEnterOfflineMode(
-                                        context,
-                                      );
-                                      controller.useCachedDataOffline();
-                                    },
-                                  ),
-                                ),
-                              const CommunityListSkeleton(count: 3),
-                            ],
-                          )
+                          const CommunityListSkeleton(count: 3)
                         else if (controller.centersError != null &&
                             allCenters.isEmpty)
                           CommunityErrorState(
@@ -261,7 +244,7 @@ class _EvacuationCentersScreenState extends State<EvacuationCentersScreen> {
                                 _buildFilterPill(
                                   id: 'all',
                                   label: 'All Sites (${allCenters.length})',
-                                  bg: const Color(0xFFEFF6FF),
+                                  bg: AppColors.softBlueBg,
                                   fg: _primaryBlue,
                                 ),
                                 const SizedBox(width: 8),
@@ -275,7 +258,7 @@ class _EvacuationCentersScreenState extends State<EvacuationCentersScreen> {
                                 _buildFilterPill(
                                   id: 'standby',
                                   label: 'Standby ($standbyCount)',
-                                  bg: const Color(0xFFFFFBEB),
+                                  bg: AppColors.softAmberBg,
                                   fg: const Color(0xFFD97706),
                                 ),
                               ],
@@ -355,7 +338,7 @@ class _EvacuationCentersScreenState extends State<EvacuationCentersScreen> {
     final isStandby = status == 'standby';
 
     final badgeBg =
-        isStandby ? const Color(0xFFFFFBEB) : const Color(0xFFF0FDF4);
+        isStandby ? AppColors.softAmberBg : const Color(0xFFF0FDF4);
     final badgeFg =
         isStandby ? const Color(0xFFD97706) : const Color(0xFF16A34A);
     final badgeLabel = isStandby ? 'STANDBY' : 'OPEN';
@@ -377,7 +360,7 @@ class _EvacuationCentersScreenState extends State<EvacuationCentersScreen> {
                 width: 34,
                 height: 34,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEFF6FF),
+                  color: AppColors.softBlueBg,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(
@@ -393,7 +376,7 @@ class _EvacuationCentersScreenState extends State<EvacuationCentersScreen> {
                   children: [
                     Text(
                       name,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: _darkHeading,
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
@@ -403,7 +386,7 @@ class _EvacuationCentersScreenState extends State<EvacuationCentersScreen> {
                       const SizedBox(height: 2),
                       Text(
                         address,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppColors.secondaryText,
                           fontSize: 11,
                         ),
@@ -445,7 +428,7 @@ class _EvacuationCentersScreenState extends State<EvacuationCentersScreen> {
             const SizedBox(height: 6),
             Text(
               notes,
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppColors.secondaryText,
                 fontSize: 11.5,
                 height: 1.4,
@@ -457,7 +440,7 @@ class _EvacuationCentersScreenState extends State<EvacuationCentersScreen> {
             children: [
               Expanded(
                 child: Material(
-                  color: const Color(0xFFEFF6FF),
+                  color: AppColors.softBlueBg,
                   borderRadius: BorderRadius.circular(10),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(10),
@@ -492,7 +475,7 @@ class _EvacuationCentersScreenState extends State<EvacuationCentersScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Material(
-                    color: const Color(0xFFF1F5F9),
+                    color: AppColors.elevatedSurface,
                     borderRadius: BorderRadius.circular(10),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(10),
@@ -505,7 +488,7 @@ class _EvacuationCentersScreenState extends State<EvacuationCentersScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.call_outlined,
                               size: 14,
                               color: _darkHeading,
@@ -515,7 +498,7 @@ class _EvacuationCentersScreenState extends State<EvacuationCentersScreen> {
                               child: Text(
                                 phone,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: _darkHeading,
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,

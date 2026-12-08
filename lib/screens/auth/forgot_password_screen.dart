@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../data/auth_controller.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/password_strength_meter.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   final String? initialEmail;
@@ -17,7 +18,7 @@ class ForgotPasswordScreen extends StatefulWidget {
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   static const _primaryBlue = Color(0xFF2563EB);
   static const _buttonBlue = Color(0xFF3B82F6);
-  static const _darkHeading = Color(0xFF0F172A);
+  static Color get _darkHeading => AppColors.darkHeading;
   static const _mutedIcon = Color(0xFF94A3B8);
 
   final _emailFormKey = GlobalKey<FormState>();
@@ -152,7 +153,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       appBar: AppBar(
         backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
-        title: const Text(
+        title: Text(
           'Forgot Password',
           style: TextStyle(
             color: _darkHeading,
@@ -160,7 +161,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             fontWeight: FontWeight.w700,
           ),
         ),
-        bottom: const PreferredSize(
+        bottom: PreferredSize(
           preferredSize: Size.fromHeight(1),
           child: Divider(height: 1, color: AppColors.border),
         ),
@@ -186,7 +187,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         width: 58,
                         height: 58,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFDBEAFE),
+                          color: AppColors.softBlueBg,
                           borderRadius: BorderRadius.circular(18),
                         ),
                         child: const Icon(
@@ -208,7 +209,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
+                    Text(
                       'Reset your password',
                       textAlign: TextAlign.center,
                       style: TextStyle(
@@ -218,7 +219,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
+                    Text(
                       'Enter your registered email to receive a 6-digit reset code valid for 15 minutes.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
@@ -232,10 +233,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     // Step 1: Email
                     Form(
                       key: _emailFormKey,
+                      autovalidateMode: AutovalidateMode.onUnfocus,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const Text(
+                          Text(
                             'Email address',
                             style: TextStyle(
                               color: _darkHeading,
@@ -269,10 +271,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                             child: OutlinedButton.icon(
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: _primaryBlue,
-                                side: const BorderSide(
-                                  color: Color(0xFFBFDBFE),
+                                side: BorderSide(
+                                  color: AppColors.softBlueBorder,
                                 ),
-                                backgroundColor: const Color(0xFFEFF6FF),
+                                backgroundColor: AppColors.softBlueBg,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14),
                                 ),
@@ -308,9 +310,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFECFDF5),
+                          color: AppColors.softGreenBg,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFF86EFAC)),
+                          border: Border.all(color: AppColors.softGreenBorder),
                         ),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -324,8 +326,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                             Expanded(
                               child: Text(
                                 _statusMessage!,
-                                style: const TextStyle(
-                                  color: Color(0xFF166534),
+                                style: TextStyle(
+                                  color: AppColors.softGreenText,
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
                                   height: 1.35,
@@ -337,7 +339,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       ),
                     ],
 
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.symmetric(vertical: 18),
                       child: Divider(height: 1, color: AppColors.border),
                     ),
@@ -345,10 +347,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     // Step 2: 6-digit code + new password
                     Form(
                       key: _resetFormKey,
+                      autovalidateMode: AutovalidateMode.onUnfocus,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const Text(
+                          Text(
                             '6-digit reset code',
                             style: TextStyle(
                               color: _darkHeading,
@@ -367,7 +370,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                               FilteringTextInputFormatter.digitsOnly,
                               LengthLimitingTextInputFormatter(6),
                             ],
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: _darkHeading,
                               fontSize: 19,
                               fontWeight: FontWeight.w800,
@@ -385,7 +388,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                             },
                           ),
                           const SizedBox(height: 14),
-                          const Text(
+                          Text(
                             'New password',
                             style: TextStyle(
                               color: _darkHeading,
@@ -399,7 +402,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                             obscureText: _obscurePassword,
                             enabled: !isBusy,
                             decoration: _inputDecoration(
-                              hint: 'At least 8 characters (letters & numbers)',
+                              hint: '8+ chars with upper, lower, number & symbol',
                               icon: Icons.vpn_key_outlined,
                               suffixIcon: IconButton(
                                 icon: Icon(
@@ -414,22 +417,16 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                                 ),
                               ),
                             ),
-                            validator: (value) {
-                              if (value == null || value.isEmpty) {
-                                return 'New password is required.';
-                              }
-                              if (value.length < 8) {
-                                return 'Password must be at least 8 characters.';
-                              }
-                              if (!RegExp(r'[A-Za-z]').hasMatch(value) ||
-                                  !RegExp(r'[0-9]').hasMatch(value)) {
-                                return 'Password must contain letters and numbers.';
-                              }
-                              return null;
-                            },
+                            validator: (value) => PasswordPolicy.validate(
+                              value,
+                              requiredMessage: 'New password is required.',
+                            ),
+                          ),
+                          PasswordStrengthMeter(
+                            controller: _passwordController,
                           ),
                           const SizedBox(height: 14),
-                          const Text(
+                          Text(
                             'Confirm new password',
                             style: TextStyle(
                               color: _darkHeading,
@@ -477,9 +474,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFEF2F2),
+                          color: AppColors.softRedBg,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFFFECACA)),
+                          border: Border.all(color: AppColors.softRedBorder),
                         ),
                         child: Row(
                           children: [
@@ -492,8 +489,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                             Expanded(
                               child: Text(
                                 _errorMessage!,
-                                style: const TextStyle(
-                                  color: Color(0xFF991B1B),
+                                style: TextStyle(
+                                  color: AppColors.softRedText,
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
                                 ),

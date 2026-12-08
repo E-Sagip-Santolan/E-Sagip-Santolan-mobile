@@ -15,7 +15,7 @@ class VerifyEmailScreen extends StatefulWidget {
 class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
   static const _primaryBlue = Color(0xFF2563EB);
   static const _buttonBlue = Color(0xFF3B82F6);
-  static const _darkHeading = Color(0xFF0F172A);
+  static Color get _darkHeading => AppColors.darkHeading;
   static const _mutedIcon = Color(0xFF94A3B8);
 
   final _codeController = TextEditingController();
@@ -106,7 +106,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
       appBar: AppBar(
         backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
-        title: const Text(
+        title: Text(
           'Verify Email',
           style: TextStyle(
             color: _darkHeading,
@@ -114,7 +114,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
             fontWeight: FontWeight.w700,
           ),
         ),
-        bottom: const PreferredSize(
+        bottom: PreferredSize(
           preferredSize: Size.fromHeight(1),
           child: Divider(height: 1, color: AppColors.border),
         ),
@@ -140,7 +140,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                         width: 58,
                         height: 58,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFDBEAFE),
+                          color: AppColors.softBlueBg,
                           borderRadius: BorderRadius.circular(18),
                         ),
                         child: const Icon(
@@ -162,7 +162,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
+                    Text(
                       'Confirm your email address',
                       textAlign: TextAlign.center,
                       style: TextStyle(
@@ -177,7 +177,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                           ? 'We will send a 6-digit verification code to $email. This is optional and helps secure your account.'
                           : 'Request a 6-digit verification code to confirm your email address.',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppColors.secondaryText,
                         fontSize: 12.5,
                         height: 1.45,
@@ -191,8 +191,8 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                       child: OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
                           foregroundColor: _primaryBlue,
-                          side: const BorderSide(color: Color(0xFFBFDBFE)),
-                          backgroundColor: const Color(0xFFEFF6FF),
+                          side: BorderSide(color: AppColors.softBlueBorder),
+                          backgroundColor: AppColors.softBlueBg,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
                           ),
@@ -225,9 +225,9 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFECFDF5),
+                          color: AppColors.softGreenBg,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFF86EFAC)),
+                          border: Border.all(color: AppColors.softGreenBorder),
                         ),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -241,8 +241,8 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                             Expanded(
                               child: Text(
                                 _statusMessage!,
-                                style: const TextStyle(
-                                  color: Color(0xFF166534),
+                                style: TextStyle(
+                                  color: AppColors.softGreenText,
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
                                   height: 1.35,
@@ -275,7 +275,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                         FilteringTextInputFormatter.digitsOnly,
                         LengthLimitingTextInputFormatter(6),
                       ],
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: _darkHeading,
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
@@ -306,7 +306,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                         ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: AppColors.border),
+                          borderSide: BorderSide(color: AppColors.border),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
@@ -328,7 +328,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
+                    Text(
                       'Codes expire after 15 minutes (up to 5 attempts per code).',
                       textAlign: TextAlign.center,
                       style: TextStyle(
@@ -342,9 +342,9 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFEF2F2),
+                          color: AppColors.softRedBg,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFFFECACA)),
+                          border: Border.all(color: AppColors.softRedBorder),
                         ),
                         child: Row(
                           children: [
@@ -357,8 +357,8 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                             Expanded(
                               child: Text(
                                 _errorMessage!,
-                                style: const TextStyle(
-                                  color: Color(0xFF991B1B),
+                                style: TextStyle(
+                                  color: AppColors.softRedText,
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
                                 ),
