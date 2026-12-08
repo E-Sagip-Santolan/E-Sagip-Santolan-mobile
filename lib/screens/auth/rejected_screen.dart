@@ -14,11 +14,11 @@ class RejectedScreen extends StatelessWidget {
     this.reason,
   });
 
-  static const _redBadgeBg = Color(0xFFFEE2E2);
-  static const _redBorder = Color(0xFFFECACA);
-  static const _redCardBg = Color(0xFFFEF2F2);
+  static Color get _redBadgeBg => AppColors.softRedBg;
+  static Color get _redBorder => AppColors.softRedBorder;
+  static Color get _redCardBg => AppColors.softRedBg;
   static const _redIcon = Color(0xFFDC2626);
-  static const _redTitle = Color(0xFF991B1B);
+  static Color get _redTitle => AppColors.softRedText;
   static const _redBody = Color(0xFF7F1D1D);
 
   Future<void> _logout(BuildContext context) async {
@@ -119,7 +119,7 @@ class RejectedScreen extends StatelessWidget {
                           const SizedBox(height: 14),
 
                           // Title
-                          const Text(
+                          Text(
                             'Registration not approved',
                             textAlign: TextAlign.center,
                             style: TextStyle(
@@ -137,7 +137,7 @@ class RejectedScreen extends StatelessWidget {
                                 ? "Your registration didn't meet our verification requirements.\nPlease review the reason below."
                                 : "Your registration didn't meet our verification requirements.",
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: AppColors.secondaryText,
                               fontSize: 11,
                               fontWeight: FontWeight.w400,
@@ -182,7 +182,7 @@ class RejectedScreen extends StatelessWidget {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
-                                        const Text(
+                                        Text(
                                           'Reason',
                                           style: TextStyle(
                                             color: _redTitle,
@@ -255,8 +255,8 @@ class RejectedScreen extends StatelessWidget {
                             child: OutlinedButton(
                               style: OutlinedButton.styleFrom(
                                 backgroundColor: const Color(0xFFF8FAFC),
-                                foregroundColor: const Color(0xFF334155),
-                                side: const BorderSide(color: AppColors.border),
+                                foregroundColor: AppColors.primaryText,
+                                side: BorderSide(color: AppColors.border),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14),
                                 ),
@@ -265,12 +265,12 @@ class RejectedScreen extends StatelessWidget {
                                   ? null
                                   : () => _logout(context),
                               child: authController.loading
-                                  ? const SizedBox(
+                                  ? SizedBox(
                                       height: 18,
                                       width: 18,
                                       child: CircularProgressIndicator(
                                         strokeWidth: 2,
-                                        color: Color(0xFF334155),
+                                        color: AppColors.primaryText,
                                       ),
                                     )
                                   : const Text(
@@ -295,7 +295,7 @@ class RejectedScreen extends StatelessWidget {
                         onPressed: authController.loading
                             ? null
                             : () => _logout(context),
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.close_rounded,
                           size: 22,
                           color: AppColors.secondaryText,

@@ -3,10 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/attendance_controller.dart';
+import '../../data/community_controller.dart';
 import '../../data/operations_controller.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/chatbot_fab.dart';
-import '../../widgets/server_wakeup_banner.dart';
 import '../../widgets/skeleton_loader.dart';
 import '../operations/operation_detail_screen.dart';
 import 'check_in_screen.dart';
@@ -21,7 +21,7 @@ class AttendanceScreen extends StatefulWidget {
 
 class _AttendanceScreenState extends State<AttendanceScreen> {
   static const _primaryBlue = Color(0xFF2563EB);
-  static const _darkHeading = Color(0xFF0F172A);
+  static Color get _darkHeading => AppColors.darkHeading;
   static const _mutedIcon = Color(0xFF94A3B8);
 
   @override
@@ -66,15 +66,11 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     String? location,
   }) async {
     HapticFeedback.lightImpact();
-    final checkedIn = await Navigator.push<bool>(
+    final checkedIn = await CheckInScreen.showModal(
       context,
-      MaterialPageRoute(
-        builder: (_) => CheckInScreen(
-          operationId: operationId,
-          operationTitle: title,
-          location: location,
-        ),
-      ),
+      operationId: operationId,
+      operationTitle: title,
+      location: location,
     );
     if (checkedIn == true && mounted) {
       await _loadAll();
@@ -121,7 +117,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
+              Text(
                 'Contact Coordinator',
                 textAlign: TextAlign.center,
                 style: TextStyle(
@@ -131,7 +127,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                 ),
               ),
               const SizedBox(height: 6),
-              const Text(
+              Text(
                 'Reach out to Barangay Santolan BDRRMC if you have questions about your attendance record.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
@@ -141,24 +137,53 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              ListTile(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  side: const BorderSide(color: AppColors.border),
-                ),
-                leading: const Icon(Icons.call_outlined, color: _primaryBlue),
-                title: const Text(
-                  'BDRRMC Operations',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-                ),
-                subtitle: const Text('0917 123 4567 · (02) 8645-1098'),
-                onTap: () {
-                  Clipboard.setData(const ClipboardData(text: '0917 123 4567'));
-                  Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Coordinator number copied: 0917 123 4567'),
+              Builder(
+                builder: (tileContext) {
+                  Map<String, dynamic>? primary;
+                  try {
+                    primary = Provider.of<CommunityController>(
+                      tileContext,
+                      listen: false,
+                    ).primaryEmergencyContact;
+                  } on ProviderNotFoundException {
+                    primary = null;
+                  }
+                  final contactName =
+                      primary?['name']?.toString().trim().isNotEmpty == true
+                          ? primary!['name'].toString().trim()
+                          : 'Brgy. Command Center';
+                  final contactPhone =
+                      primary?['phone_number']?.toString().trim().isNotEmpty ==
+                              true
+                          ? primary!['phone_number'].toString().trim()
+                          : '(02) 8551 5409';
+
+                  return ListTile(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      side: BorderSide(color: AppColors.border),
                     ),
+                    leading:
+                        const Icon(Icons.call_outlined, color: _primaryBlue),
+                    title: Text(
+                      contactName,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    subtitle: Text(contactPhone),
+                    onTap: () {
+                      Clipboard.setData(ClipboardData(text: contactPhone));
+                      Navigator.pop(context);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            'Coordinator number copied: $contactPhone',
+                          ),
+                        ),
+                      );
+                    },
                   );
                 },
               ),
@@ -263,7 +288,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                                 InkWell(
                                   borderRadius: BorderRadius.circular(8),
                                   onTap: () => Navigator.pop(context),
-                                  child: const Padding(
+                                  child: Padding(
                                     padding: EdgeInsets.only(
                                       right: 10,
                                       top: 4,
@@ -336,7 +361,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                             ),
                           ),
                           const SizedBox(height: 4),
-                          const Text(
+                          Text(
                             'Attendance Status',
                             style: TextStyle(
                               color: _darkHeading,
@@ -345,7 +370,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                             ),
                           ),
                           const SizedBox(height: 4),
-                          const Text(
+                          Text(
                             'Volunteer attendance status for active & past operations.',
                             style: TextStyle(
                               color: AppColors.secondaryText,
@@ -359,27 +384,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                   ),
 
                   if (isLoading)
-                    SliverToBoxAdapter(
-                      child: Column(
-                        children: [
-                          if (opsController.isWakingServer ||
-                              attendanceController.isWakingServer)
-                            Padding(
-                              padding:
-                                  const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                              child: ServerWakeUpBanner(
-                                onContinueOffline: () {
-                                  ServerWakeUpBanner.maybeEnterOfflineMode(
-                                    context,
-                                  );
-                                  opsController.useCachedDataOffline();
-                                  attendanceController.useCachedDataOffline();
-                                },
-                              ),
-                            ),
-                          const MyTasksSkeleton(),
-                        ],
-                      ),
+                    const SliverToBoxAdapter(
+                      child: MyTasksSkeleton(),
                     )
                   else if (error != null && items.isEmpty)
                     SliverFillRemaining(
@@ -399,7 +405,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                               Text(
                                 error,
                                 textAlign: TextAlign.center,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: AppColors.secondaryText,
                                   fontSize: 13.5,
                                 ),
@@ -427,7 +433,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                                 width: 64,
                                 height: 64,
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFEFF6FF),
+                                  color: AppColors.softBlueBg,
                                   borderRadius: BorderRadius.circular(18),
                                 ),
                                 child: const Icon(
@@ -437,7 +443,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                                 ),
                               ),
                               const SizedBox(height: 14),
-                              const Text(
+                              Text(
                                 'No active attendance right now',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
@@ -447,7 +453,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                                 ),
                               ),
                               const SizedBox(height: 6),
-                              const Text(
+                              Text(
                                 'Joined operations appear here once they start so you can check in and check out.',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
@@ -510,7 +516,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     if (record == null) {
       // State 1: NOT CHECKED IN (Figma 464:95 Card 1)
       pillText = 'NOT CHECKED IN';
-      pillBg = const Color(0xFFEFF6FF);
+      pillBg = AppColors.softBlueBg;
       pillFg = _primaryBlue;
       final locPrefix =
           (item.location != null && item.location!.isNotEmpty)
@@ -553,7 +559,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     } else if (status == 'pending') {
       // State 2: WAITING FOR CONFIRMATION (Figma 464:95 Card 2)
       pillText = 'WAITING FOR CONFIRMATION';
-      pillBg = const Color(0xFFFEF3C7);
+      pillBg = AppColors.softAmberBg;
       pillFg = const Color(0xFFB45309);
       final canCheckOut =
           checkinAt != null && checkoutAt == null && item.displayStatus != 'cancelled';
@@ -569,9 +575,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           width: double.infinity,
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: const Color(0xFFFFFBEB),
+            color: AppColors.softAmberBg,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFFDE68A)),
+            border: Border.all(color: AppColors.softAmberBorder),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -592,8 +598,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                       isOfflinePending
                           ? 'Check-out saved offline — waiting to sync'
                           : 'Checked out — waiting for BDRRMC confirmation',
-                      style: const TextStyle(
-                        color: Color(0xFF92400E),
+                      style: TextStyle(
+                        color: AppColors.softAmberText,
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
                       ),
@@ -603,8 +609,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                       isOfflinePending
                           ? 'Your check-out will upload automatically once you reconnect.'
                           : 'Pull down to refresh and see when an admin clears your duty hours.',
-                      style: const TextStyle(
-                        color: Color(0xFF92400E),
+                      style: TextStyle(
+                        color: AppColors.softAmberText,
                         fontSize: 11,
                         height: 1.38,
                       ),
@@ -622,7 +628,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               height: 46,
               child: FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFFFEF2F2),
+                  backgroundColor: AppColors.softRedBg,
                   foregroundColor: const Color(0xFFDC2626),
                   elevation: 0,
                   shape: RoundedRectangleBorder(
@@ -658,8 +664,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               height: 46,
               child: FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFFF1F5F9),
-                  foregroundColor: const Color(0xFF334155),
+                  backgroundColor: AppColors.elevatedSurface,
+                  foregroundColor: AppColors.primaryText,
                   elevation: 0,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
@@ -682,7 +688,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     } else if (status == 'confirmed') {
       // State 3: CONFIRMED · X.XX HRS (Figma 464:95 Card 3)
       pillText = 'CONFIRMED · ${hours.toStringAsFixed(2)} HRS';
-      pillBg = const Color(0xFFDCFCE7);
+      pillBg = AppColors.softGreenBg;
       pillFg = const Color(0xFF15803D);
       final timeSpan = (checkinAt != null && checkoutAt != null)
           ? '${_formatTime(context, checkinAt)} – ${_formatTime(context, checkoutAt)} · '
@@ -693,9 +699,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         width: double.infinity,
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: const Color(0xFFECFDF5),
+          color: AppColors.softGreenBg,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFF86EFAC)),
+          border: Border.all(color: AppColors.softGreenBorder),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -713,10 +719,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     "Cleared & Confirmed by BDRRMC — you're all set!",
                     style: TextStyle(
-                      color: Color(0xFF166534),
+                      color: AppColors.softGreenText,
                       fontSize: 12.5,
                       fontWeight: FontWeight.w800,
                       height: 1.3,
@@ -725,8 +731,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                   const SizedBox(height: 2),
                   Text(
                     '${hours.toStringAsFixed(2)} volunteer hours added to your Participation History.',
-                    style: const TextStyle(
-                      color: Color(0xFF166534),
+                    style: TextStyle(
+                      color: AppColors.softGreenText,
                       fontSize: 11,
                       height: 1.38,
                     ),
@@ -742,8 +748,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         height: 46,
         child: FilledButton(
           style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFFF1F5F9),
-            foregroundColor: const Color(0xFF334155),
+            backgroundColor: AppColors.elevatedSurface,
+            foregroundColor: AppColors.primaryText,
             elevation: 0,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
@@ -766,7 +772,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     } else if (status == 'rejected') {
       // State 4: REJECTED · 0.00 HRS (Figma 464:95 Card 4)
       pillText = 'REJECTED · 0.00 HRS';
-      pillBg = const Color(0xFFFEE2E2);
+      pillBg = AppColors.softRedBg;
       pillFg = const Color(0xFFDC2626);
       final timeSpan = (checkinAt != null && checkoutAt != null)
           ? 'Checked in ${_formatTime(context, checkinAt)} – ${_formatTime(context, checkoutAt)} · '
@@ -779,7 +785,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         height: 46,
         child: FilledButton(
           style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFFF1F5F9),
+            backgroundColor: AppColors.elevatedSurface,
             foregroundColor: const Color(0xFF64748B),
             elevation: 0,
             shape: RoundedRectangleBorder(
@@ -796,7 +802,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     } else {
       // Absent fallback
       pillText = 'ABSENT · 0.00 HRS';
-      pillBg = const Color(0xFFF1F5F9);
+      pillBg = AppColors.elevatedSurface;
       pillFg = const Color(0xFF475569);
       primaryMeta = 'No check-in recorded';
       helperText = 'Marked absent when operation completed.';
@@ -805,7 +811,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         height: 46,
         child: FilledButton(
           style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFFF1F5F9),
+            backgroundColor: AppColors.elevatedSurface,
             foregroundColor: const Color(0xFF64748B),
             elevation: 0,
             shape: RoundedRectangleBorder(
@@ -827,7 +833,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: status == 'confirmed'
-              ? const Color(0xFF86EFAC)
+              ? AppColors.softGreenBorder
               : AppColors.border,
         ),
       ),
@@ -872,7 +878,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               const SizedBox(height: 12),
               Text(
                 item.title,
-                style: const TextStyle(
+                style: TextStyle(
                   color: _darkHeading,
                   fontSize: 17.5,
                   fontWeight: FontWeight.w800,
@@ -881,8 +887,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               const SizedBox(height: 6),
               Text(
                 primaryMeta,
-                style: const TextStyle(
-                  color: Color(0xFF334155),
+                style: TextStyle(
+                  color: AppColors.primaryText,
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
                 ),
@@ -894,7 +900,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                 const SizedBox(height: 6),
                 Text(
                   helperText,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppColors.secondaryText,
                     fontSize: 12,
                     height: 1.4,

@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../../data/attendance_controller.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/chatbot_fab.dart';
-import '../../widgets/server_wakeup_banner.dart';
 import '../../widgets/skeleton_loader.dart';
 
 class ParticipationHistoryScreen extends StatefulWidget {
@@ -19,7 +18,7 @@ class _ParticipationHistoryScreenState
     extends State<ParticipationHistoryScreen> {
   static const _primaryBlue = Color(0xFF1D4ED8);
   static const _cardBlue = Color(0xFF1E4FD8);
-  static const _darkHeading = Color(0xFF0F172A);
+  static Color get _darkHeading => AppColors.darkHeading;
   static const _mutedIcon = Color(0xFF94A3B8);
 
   @override
@@ -70,7 +69,7 @@ class _ParticipationHistoryScreenState
                           child: InkWell(
                             borderRadius: BorderRadius.circular(8),
                             onTap: () => Navigator.pop(context),
-                            child: const Padding(
+                            child: Padding(
                               padding: EdgeInsets.symmetric(
                                 vertical: 4,
                                 horizontal: 2,
@@ -98,7 +97,7 @@ class _ParticipationHistoryScreenState
                           ),
                         ),
                       const SizedBox(height: 8),
-                      const Text(
+                      Text(
                         'Participation History',
                         style: TextStyle(
                           color: _darkHeading,
@@ -107,7 +106,7 @@ class _ParticipationHistoryScreenState
                         ),
                       ),
                       const SizedBox(height: 4),
-                      const Text(
+                      Text(
                         'Confirmed volunteer duty hours and attendance records.',
                         style: TextStyle(
                           color: AppColors.secondaryText,
@@ -169,18 +168,6 @@ class _ParticipationHistoryScreenState
 
                       if (controller.isLoading &&
                           controller.records.isEmpty) ...[
-                        if (controller.isWakingServer)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: ServerWakeUpBanner(
-                              onContinueOffline: () {
-                                ServerWakeUpBanner.maybeEnterOfflineMode(
-                                  context,
-                                );
-                                controller.useCachedDataOffline();
-                              },
-                            ),
-                          ),
                         ...List.generate(
                           4,
                           (_) => const Padding(
@@ -204,7 +191,7 @@ class _ParticipationHistoryScreenState
                         Text(
                           controller.error!,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: AppColors.secondaryText,
                             fontSize: 13,
                           ),
@@ -223,7 +210,7 @@ class _ParticipationHistoryScreenState
                             width: 60,
                             height: 60,
                             decoration: BoxDecoration(
-                              color: const Color(0xFFEFF6FF),
+                              color: AppColors.softBlueBg,
                               borderRadius: BorderRadius.circular(16),
                             ),
                             child: const Icon(
@@ -234,7 +221,7 @@ class _ParticipationHistoryScreenState
                           ),
                         ),
                         const SizedBox(height: 14),
-                        const Text(
+                        Text(
                           'No participation history yet',
                           textAlign: TextAlign.center,
                           style: TextStyle(
@@ -244,7 +231,7 @@ class _ParticipationHistoryScreenState
                           ),
                         ),
                         const SizedBox(height: 6),
-                        const Text(
+                        Text(
                           'Your completed operations and recorded volunteer hours will appear here once you check in.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
@@ -296,25 +283,25 @@ class _ParticipationHistoryScreenState
     final (pillText, pillBg, pillFg, hoursDisplay) = switch (status) {
       'confirmed' => (
           'Confirmed',
-          const Color(0xFFDCFCE7),
+          AppColors.softGreenBg,
           const Color(0xFF15803D),
           '${hours.toStringAsFixed(2)} hrs',
         ),
       'pending' => (
           'Pending',
-          const Color(0xFFFEF3C7),
+          AppColors.softAmberBg,
           const Color(0xFFB45309),
           '—',
         ),
       'rejected' => (
           'Rejected',
-          const Color(0xFFFEE2E2),
+          AppColors.softRedBg,
           const Color(0xFFDC2626),
           '0.00 hrs',
         ),
       _ => (
           'Absent',
-          const Color(0xFFF1F5F9),
+          AppColors.elevatedSurface,
           const Color(0xFF475569),
           '—',
         ),
@@ -344,7 +331,7 @@ class _ParticipationHistoryScreenState
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: _darkHeading,
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
@@ -353,7 +340,7 @@ class _ParticipationHistoryScreenState
                   const SizedBox(height: 4),
                   Text(
                     subtitle,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppColors.secondaryText,
                       fontSize: 11.5,
                     ),

@@ -2,7 +2,9 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../data/app_version.dart';
 import '../../data/auth_controller.dart';
+import '../../theme/app_colors.dart';
 import '../../widgets/google_sign_in_button.dart';
 import 'forgot_password_screen.dart';
 import 'register_screen.dart';
@@ -16,10 +18,10 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   static const _blue = Color(0xFF3B82F6);
-  static const _darkText = Color(0xFF1E293B);
-  static const _mutedText = Color(0xFF64748B);
-  static const _fieldFill = Color(0xFFF8FAFC);
-  static const _fieldBorder = Color(0xFFE2E8F0);
+  static Color get _darkText => AppColors.primaryText;
+  static Color get _mutedText => AppColors.secondaryText;
+  static Color get _fieldFill => AppColors.background;
+  static Color get _fieldBorder => AppColors.border;
   static const _logoAsset = 'assets/images/e-sagip_logo.png';
 
   final _formKey = GlobalKey<FormState>();
@@ -78,7 +80,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final authController = context.watch<AuthController>();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.background,
       body: Stack(
         children: [
           _buildHeader(),
@@ -205,8 +207,9 @@ class _LoginScreenState extends State<LoginScreen> {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(28),
+        border: AppColors.isDark ? Border.all(color: AppColors.border) : null,
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.08),
@@ -217,6 +220,7 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
       child: Form(
         key: _formKey,
+        autovalidateMode: AutovalidateMode.onUnfocus,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -231,7 +235,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Log in to E-Sagip',
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -241,7 +245,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
             const SizedBox(height: 4),
-            const Text(
+            Text(
               'Continue your volunteer journey.',
               textAlign: TextAlign.center,
               style: TextStyle(color: _mutedText, fontSize: 11),
@@ -388,11 +392,11 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
 
-            const SizedBox(height: 20),
+            SizedBox(height: 20),
 
             // Divider "or"
             Row(
-              children: const [
+              children: [
                 Expanded(child: Divider(color: _fieldBorder)),
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: 12),
@@ -417,7 +421,7 @@ class _LoginScreenState extends State<LoginScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Text(
+                Text(
                   'New to E-Sagip? ',
                   style: TextStyle(color: _mutedText, fontSize: 12),
                 ),
@@ -443,7 +447,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
 
             const SizedBox(height: 16),
-            const Divider(color: Color(0xFFF1F5F9)),
+            Divider(color: AppColors.border),
             const SizedBox(height: 8),
 
             // Footer note
@@ -461,6 +465,17 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ],
             ),
+            const SizedBox(height: 10),
+            const Text(
+              kAppVersionLabel,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Color(0xFF64748B),
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.3,
+              ),
+            ),
           ],
         ),
       ),
@@ -472,7 +487,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget _label(String text) {
     return Text(
       text,
-      style: const TextStyle(
+      style: TextStyle(
         color: _darkText,
         fontSize: 11,
         fontWeight: FontWeight.w700,

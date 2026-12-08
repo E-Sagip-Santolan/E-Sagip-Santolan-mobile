@@ -10,7 +10,9 @@ import '../community/evacuation_centers_screen.dart';
 import '../community/preparedness_tips_screen.dart';
 
 const String kGuidePrivacyAndSafetyNote =
-    "Answers come from barangay-approved content. In an emergency call 911. "
+    "Answers come from barangay-approved content, but AI responses may be "
+    "inaccurate, so always double-check important safety instructions. "
+    "In an emergency call 911. "
     "Questions to the Guide are processed by Google's Gemini service, and "
     "Google may use them to improve its products. Do not type personal details.";
 
@@ -23,12 +25,13 @@ class GuideScreen extends StatefulWidget {
 
 class _GuideScreenState extends State<GuideScreen> {
   static const _primaryBlue = Color(0xFF2563EB);
-  static const _darkHeading = Color(0xFF0F172A);
+  static Color get _darkHeading => AppColors.darkHeading;
   static const _redAlert = Color(0xFFDC2626);
-  static const _amberBg = Color(0xFFFEFCE8);
-  static const _amberBorder = Color(0xFFFDE047);
-  static const _amberText = Color(0xFF92400E);
-  static const _amberIcon = Color(0xFFB45309);
+  static Color get _amberBg => AppColors.softAmberBg;
+  static Color get _amberBorder => AppColors.softAmberBorder;
+  static Color get _amberText => AppColors.softAmberText;
+  static Color get _amberIcon =>
+      AppColors.isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
 
   static const _suggestedQuestions = [
     'What do I do in a flood?',
@@ -141,7 +144,7 @@ class _GuideScreenState extends State<GuideScreen> {
     final canPop = Navigator.canPop(context);
 
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.surface,
         border: Border(
           bottom: BorderSide(color: AppColors.border),
@@ -190,7 +193,7 @@ class _GuideScreenState extends State<GuideScreen> {
                   children: [
                     Row(
                       children: [
-                        const Flexible(
+                        Flexible(
                           child: Text(
                             'E-Sagip Guide',
                             overflow: TextOverflow.ellipsis,
@@ -209,13 +212,13 @@ class _GuideScreenState extends State<GuideScreen> {
                             vertical: 2.5,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFDCFCE7),
+                            color: AppColors.softGreenBg,
                             borderRadius: BorderRadius.circular(999),
                           ),
-                          child: const Text(
+                          child: Text(
                             'ONLINE',
                             style: TextStyle(
-                              color: Color(0xFF15803D),
+                              color: AppColors.softGreenText,
                               fontSize: 9,
                               fontWeight: FontWeight.w800,
                               letterSpacing: 0.4,
@@ -225,7 +228,7 @@ class _GuideScreenState extends State<GuideScreen> {
                       ],
                     ),
                     const SizedBox(height: 2),
-                    const Text(
+                    Text(
                       'Barangay Santolan official assistant',
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -243,7 +246,7 @@ class _GuideScreenState extends State<GuideScreen> {
                   visualDensity: VisualDensity.compact,
                   onPressed:
                       controller.isThinking ? null : controller.clearMessages,
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.delete_outline_rounded,
                     size: 19,
                     color: AppColors.secondaryText,
@@ -270,26 +273,28 @@ class _GuideScreenState extends State<GuideScreen> {
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: _amberBorder, width: 1.2),
         ),
-        child: const Row(
+        child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: EdgeInsets.only(top: 1),
+              padding: const EdgeInsets.only(top: 1),
               child: Icon(
                 Icons.gpp_maybe_outlined,
                 size: 16,
                 color: _amberIcon,
               ),
             ),
-            SizedBox(width: 8),
+            const SizedBox(width: 8),
             Expanded(
-              child: Text(
-                kGuidePrivacyAndSafetyNote,
-                style: TextStyle(
-                  color: _amberText,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  height: 1.4,
+              child: Text.rich(
+                TextSpan(
+                  style: TextStyle(
+                    color: _amberText,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    height: 1.45,
+                  ),
+                  children: _highlightedSafetyNoteSpans(),
                 ),
               ),
             ),
@@ -297,6 +302,33 @@ class _GuideScreenState extends State<GuideScreen> {
         ),
       ),
     );
+  }
+
+  List<TextSpan> _highlightedSafetyNoteSpans() {
+    const highlightPhrase = 'AI responses may be inaccurate';
+    final idx = kGuidePrivacyAndSafetyNote.indexOf(highlightPhrase);
+    if (idx < 0) {
+      return const [TextSpan(text: kGuidePrivacyAndSafetyNote)];
+    }
+    final before = kGuidePrivacyAndSafetyNote.substring(0, idx);
+    final after =
+        kGuidePrivacyAndSafetyNote.substring(idx + highlightPhrase.length);
+    return [
+      TextSpan(text: before),
+      TextSpan(
+        text: highlightPhrase,
+        style: TextStyle(
+          color: AppColors.isDark
+              ? const Color(0xFFFFE4E6)
+              : const Color(0xFFB91C1C),
+          backgroundColor: AppColors.isDark
+              ? const Color(0xFF7F1D1D)
+              : const Color(0xFFFEE2E2),
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+      TextSpan(text: after),
+    ];
   }
 
   Widget _buildSuggestedQuestions(bool disabled) {
@@ -319,7 +351,9 @@ class _GuideScreenState extends State<GuideScreen> {
           children: _suggestedQuestions
               .map(
                 (q) => Material(
-                  color: AppColors.surface,
+                  color: AppColors.isDark
+                      ? AppColors.elevatedSurface
+                      : AppColors.surface,
                   borderRadius: BorderRadius.circular(999),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(999),
@@ -331,12 +365,17 @@ class _GuideScreenState extends State<GuideScreen> {
                       ),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: const Color(0xFFBFDBFE)),
+                        border: Border.all(
+                          color: AppColors.isDark
+                              ? AppColors.border
+                              : AppColors.softBlueBorder,
+                        ),
                       ),
                       child: Text(
                         q,
-                        style: const TextStyle(
-                          color: _primaryBlue,
+                        style: TextStyle(
+                          color:
+                              AppColors.isDark ? Colors.white : _primaryBlue,
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
                         ),
@@ -354,7 +393,7 @@ class _GuideScreenState extends State<GuideScreen> {
   Widget _buildSuggestedQuestionsStrip(bool disabled) {
     return Container(
       width: double.infinity,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.background,
         border: Border(
           top: BorderSide(color: AppColors.border),
@@ -387,7 +426,9 @@ class _GuideScreenState extends State<GuideScreen> {
               itemBuilder: (_, index) {
                 final q = _suggestedQuestions[index];
                 return Material(
-                  color: AppColors.surface,
+                  color: AppColors.isDark
+                      ? AppColors.elevatedSurface
+                      : AppColors.surface,
                   borderRadius: BorderRadius.circular(999),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(999),
@@ -398,9 +439,9 @@ class _GuideScreenState extends State<GuideScreen> {
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(999),
                         border: Border.all(
-                          color: disabled
+                          color: disabled || AppColors.isDark
                               ? AppColors.border
-                              : const Color(0xFFBFDBFE),
+                              : AppColors.softBlueBorder,
                         ),
                       ),
                       child: Text(
@@ -408,7 +449,9 @@ class _GuideScreenState extends State<GuideScreen> {
                         style: TextStyle(
                           color: disabled
                               ? const Color(0xFF94A3B8)
-                              : _primaryBlue,
+                              : AppColors.isDark
+                                  ? Colors.white
+                                  : _primaryBlue,
                           fontSize: 11.5,
                           fontWeight: FontWeight.w700,
                         ),
@@ -439,7 +482,7 @@ class _GuideScreenState extends State<GuideScreen> {
           ),
         ],
       ),
-      child: const Row(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ChatbotMascotIcon(size: 32),
@@ -511,14 +554,14 @@ class _GuideScreenState extends State<GuideScreen> {
       return Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: const Color(0xFFFEF2F2),
+          color: AppColors.softRedBg,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFFECACA)),
+          border: Border.all(color: AppColors.softRedBorder),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Row(
+            Row(
               children: [
                 Icon(
                   Icons.error_outline_rounded,
@@ -529,7 +572,7 @@ class _GuideScreenState extends State<GuideScreen> {
                 Text(
                   'Unable to get an answer',
                   style: TextStyle(
-                    color: Color(0xFF991B1B),
+                    color: AppColors.softRedText,
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                   ),
@@ -550,7 +593,7 @@ class _GuideScreenState extends State<GuideScreen> {
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
                   foregroundColor: _redAlert,
-                  side: const BorderSide(color: Color(0xFFFCA5A5)),
+                  side: BorderSide(color: AppColors.softRedBorder),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
                     vertical: 6,
@@ -576,7 +619,7 @@ class _GuideScreenState extends State<GuideScreen> {
     }
 
     final isUrgent = msg.urgent;
-    final cardBorder = isUrgent ? const Color(0xFFFCA5A5) : AppColors.border;
+    final cardBorder = isUrgent ? AppColors.softRedBorder : AppColors.border;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -635,7 +678,7 @@ class _GuideScreenState extends State<GuideScreen> {
                               vertical: 3.5,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFEFF6FF),
+                              color: AppColors.softBlueBg,
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: const Row(
@@ -675,7 +718,7 @@ class _GuideScreenState extends State<GuideScreen> {
               const SizedBox(height: 10),
               Text(
                 msg.text,
-                style: const TextStyle(
+                style: TextStyle(
                   color: _darkHeading,
                   fontSize: 13.5,
                   height: 1.48,
@@ -690,7 +733,7 @@ class _GuideScreenState extends State<GuideScreen> {
                     vertical: 10,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
+                    color: AppColors.elevatedSurface,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
@@ -728,9 +771,9 @@ class _GuideScreenState extends State<GuideScreen> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: const Color(0xFFFEF2F2),
+              color: AppColors.softRedBg,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFFECACA)),
+              border: Border.all(color: AppColors.softRedBorder),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -770,14 +813,14 @@ class _GuideScreenState extends State<GuideScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
               Icon(
                 Icons.access_time_rounded,
                 size: 17,
                 color: _amberIcon,
               ),
-              SizedBox(width: 7),
+              const SizedBox(width: 7),
               Expanded(
                 child: Text(
                   'Guide question limit reached',
@@ -793,7 +836,7 @@ class _GuideScreenState extends State<GuideScreen> {
           const SizedBox(height: 7),
           Text(
             msg.text,
-            style: const TextStyle(
+            style: TextStyle(
               color: _darkHeading,
               fontSize: 12.5,
               height: 1.45,
@@ -807,7 +850,7 @@ class _GuideScreenState extends State<GuideScreen> {
                   style: OutlinedButton.styleFrom(
                     backgroundColor: AppColors.surface,
                     foregroundColor: _amberIcon,
-                    side: const BorderSide(color: _amberBorder),
+                    side: BorderSide(color: _amberBorder),
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(11),
@@ -833,7 +876,7 @@ class _GuideScreenState extends State<GuideScreen> {
                   style: OutlinedButton.styleFrom(
                     backgroundColor: AppColors.surface,
                     foregroundColor: _amberIcon,
-                    side: const BorderSide(color: _amberBorder),
+                    side: BorderSide(color: _amberBorder),
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(11),
@@ -871,7 +914,7 @@ class _GuideScreenState extends State<GuideScreen> {
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFFECACA)),
+        border: Border.all(color: AppColors.softRedBorder),
       ),
       child: Row(
         children: [
@@ -891,7 +934,7 @@ class _GuideScreenState extends State<GuideScreen> {
                   ),
                 Text(
                   name,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: _darkHeading,
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
@@ -950,7 +993,7 @@ class _GuideScreenState extends State<GuideScreen> {
         decoration: BoxDecoration(
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFBFDBFE), width: 1.2),
+          border: Border.all(color: AppColors.softBlueBorder, width: 1.2),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -970,7 +1013,7 @@ class _GuideScreenState extends State<GuideScreen> {
               ],
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'Checking official Barangay Santolan preparedness tips and advisories...',
               style: TextStyle(
                 color: AppColors.secondaryText,
@@ -982,7 +1025,7 @@ class _GuideScreenState extends State<GuideScreen> {
               height: 8,
               width: double.infinity,
               decoration: BoxDecoration(
-                color: const Color(0xFFF1F5F9),
+                color: AppColors.elevatedSurface,
                 borderRadius: BorderRadius.circular(999),
               ),
             ),
@@ -992,7 +1035,7 @@ class _GuideScreenState extends State<GuideScreen> {
               child: Container(
                 height: 8,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
+                  color: AppColors.elevatedSurface,
                   borderRadius: BorderRadius.circular(999),
                 ),
               ),
@@ -1009,7 +1052,7 @@ class _GuideScreenState extends State<GuideScreen> {
     required bool canSend,
   }) {
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.surface,
         border: Border(
           top: BorderSide(color: AppColors.border),
@@ -1050,11 +1093,11 @@ class _GuideScreenState extends State<GuideScreen> {
                     ),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: AppColors.border),
+                      borderSide: BorderSide(color: AppColors.border),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: AppColors.border),
+                      borderSide: BorderSide(color: AppColors.border),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
@@ -1070,7 +1113,8 @@ class _GuideScreenState extends State<GuideScreen> {
                 child: FilledButton(
                   style: FilledButton.styleFrom(
                     backgroundColor: _primaryBlue,
-                    disabledBackgroundColor: const Color(0xFFCBD5E1),
+                    disabledBackgroundColor: AppColors.disabledBg,
+                    disabledForegroundColor: AppColors.disabledFg,
                     foregroundColor: Colors.white,
                     padding: EdgeInsets.zero,
                     shape: RoundedRectangleBorder(
@@ -1154,7 +1198,7 @@ class _ThinkingDotsState extends State<_ThinkingDots>
                 ? const Color(0xFF2563EB)
                 : isNext
                     ? const Color(0xFF60A5FA)
-                    : const Color(0xFFBFDBFE);
+                    : AppColors.softBlueBorder;
             return Padding(
               padding: EdgeInsets.only(right: index < 2 ? 4 : 0),
               child: Container(

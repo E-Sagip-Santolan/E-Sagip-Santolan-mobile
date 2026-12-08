@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -10,27 +12,71 @@ class CheckInScreen extends StatefulWidget {
   final int operationId;
   final String? operationTitle;
   final String? location;
+  final bool asDialog;
 
   const CheckInScreen({
     super.key,
     required this.operationId,
     this.operationTitle,
     this.location,
+    this.asDialog = false,
   });
+
+  /// Presents the Attendance Check-In modal with the same frosted-blur overlay
+  /// as Personal Information (`EditProfileScreen.showModal`).
+  static Future<bool?> showModal(
+    BuildContext context, {
+    required int operationId,
+    String? operationTitle,
+    String? location,
+  }) {
+    return showGeneralDialog<bool>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Close attendance check-in',
+      barrierColor: const Color(0xFF0F172A).withValues(alpha: 0.36),
+      transitionDuration: const Duration(milliseconds: 220),
+      pageBuilder: (dialogContext, animation, secondaryAnimation) {
+        return CheckInScreen(
+          operationId: operationId,
+          operationTitle: operationTitle,
+          location: location,
+          asDialog: true,
+        );
+      },
+      transitionBuilder: (context, animation, secondaryAnimation, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+        );
+        return BackdropFilter(
+          filter: ImageFilter.blur(
+            sigmaX: 6 * animation.value,
+            sigmaY: 6 * animation.value,
+          ),
+          child: FadeTransition(
+            opacity: curved,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.96, end: 1.0).animate(curved),
+              child: child,
+            ),
+          ),
+        );
+      },
+    );
+  }
 
   @override
   State<CheckInScreen> createState() => _CheckInScreenState();
 }
 
 class _CheckInScreenState extends State<CheckInScreen> {
-  static const _backdropColor = Color(0xFF151C28);
-  static const _handleColor = Color(0xFFCBD5E1);
   static const _primaryBlue = Color(0xFF2563EB);
   static const _buttonBlue = Color(0xFF3B82F6);
-  static const _badgeBlue = Color(0xFFDBEAFE);
-  static const _infoBg = Color(0xFFEFF6FF);
-  static const _infoBorder = Color(0xFFBFDBFE);
-  static const _darkHeading = Color(0xFF0F172A);
+  static Color get _badgeBlue => AppColors.softBlueBg;
+  static Color get _infoBg => AppColors.softBlueBg;
+  static Color get _infoBorder => AppColors.softBlueBorder;
+  static Color get _darkHeading => AppColors.darkHeading;
   static const _mutedIcon = Color(0xFF94A3B8);
 
   final _codeController = TextEditingController();
@@ -99,34 +145,34 @@ class _CheckInScreenState extends State<CheckInScreen> {
     late final String body;
 
     if (status == 'confirmed') {
-      bg = const Color(0xFFECFDF5);
-      border = const Color(0xFF86EFAC);
-      fg = const Color(0xFF166534);
+      bg = AppColors.softGreenBg;
+      border = AppColors.softGreenBorder;
+      fg = AppColors.softGreenText;
       icon = Icons.verified_rounded;
       title = "Cleared & Confirmed by BDRRMC — you're all set!";
       body = hours > 0
           ? 'Your ${hours.toStringAsFixed(2)} duty hours have been approved by Barangay Santolan BDRRMC.'
           : 'Your duty hours have been approved by Barangay Santolan BDRRMC.';
     } else if (status == 'rejected') {
-      bg = const Color(0xFFFEF2F2);
-      border = const Color(0xFFFECACA);
-      fg = const Color(0xFF991B1B);
+      bg = AppColors.softRedBg;
+      border = AppColors.softRedBorder;
+      fg = AppColors.softRedText;
       icon = Icons.error_outline_rounded;
       title = 'Attendance not confirmed';
       body = 'Please check with your BDRRMC coordinator about your duty record.';
     } else if (isPendingSync) {
-      bg = const Color(0xFFFFFBEB);
-      border = const Color(0xFFFDE68A);
-      fg = const Color(0xFF92400E);
+      bg = AppColors.softAmberBg;
+      border = AppColors.softAmberBorder;
+      fg = AppColors.softAmberText;
       icon = Icons.cloud_upload_outlined;
       title = hasCheckout
           ? 'Check-out saved offline — waiting to sync'
           : 'Check-in saved offline — waiting to sync';
       body = 'Your attendance timestamp is saved on this device and will upload once online.';
     } else if (hasCheckout) {
-      bg = const Color(0xFFFFFBEB);
-      border = const Color(0xFFFDE68A);
-      fg = const Color(0xFF92400E);
+      bg = AppColors.softAmberBg;
+      border = AppColors.softAmberBorder;
+      fg = AppColors.softAmberText;
       icon = Icons.hourglass_top_rounded;
       title = 'Checked out — waiting for BDRRMC confirmation';
       body =
@@ -134,7 +180,7 @@ class _CheckInScreenState extends State<CheckInScreen> {
     } else {
       bg = _infoBg;
       border = _infoBorder;
-      fg = const Color(0xFF1E3A8A);
+      fg = AppColors.softBlueFg;
       icon = Icons.verified_user_outlined;
       title = 'You are already checked in';
       body =
@@ -190,50 +236,42 @@ class _CheckInScreenState extends State<CheckInScreen> {
     final controller = context.watch<AttendanceController>();
     final isSubmitting = controller.isSubmitting;
     final existingRecord = controller.recordForOperation(widget.operationId);
+    final maxModalHeight = MediaQuery.of(context).size.height * 0.85;
 
-    return Scaffold(
-      backgroundColor: _backdropColor,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: Container(
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(25),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.24),
-                      blurRadius: 24,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
-                ),
-                child: Stack(
+    final modalCard = ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: 440,
+        maxHeight: maxModalHeight,
+      ),
+      child: Material(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(24),
+        clipBehavior: Clip.antiAlias,
+        child: Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.9),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF0F172A).withValues(alpha: 0.16),
+                blurRadius: 30,
+                offset: const Offset(0, 14),
+              ),
+            ],
+          ),
+          child: Stack(
+            children: [
+              SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(22, 24, 22, 24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(22, 10, 22, 24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // Top drag handle pill
-                          Center(
-                            child: Container(
-                              width: 42,
-                              height: 4,
-                              decoration: BoxDecoration(
-                                color: _handleColor,
-                                borderRadius: BorderRadius.circular(99),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 18),
-
-                          // Key icon badge
+                    // Key icon badge
                           Center(
                             child: Container(
                               width: 58,
@@ -265,7 +303,7 @@ class _CheckInScreenState extends State<CheckInScreen> {
                           const SizedBox(height: 8),
 
                           // Heading
-                          const Text(
+                          Text(
                             'Check in for duty',
                             textAlign: TextAlign.center,
                             style: TextStyle(
@@ -282,7 +320,7 @@ class _CheckInScreenState extends State<CheckInScreen> {
                                 ? 'Ask your coordinator at ${widget.operationTitle} for today\'s 6-digit code.'
                                 : 'Ask your operation coordinator for today\'s attendance code.',
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: AppColors.secondaryText,
                               fontSize: 11.5,
                               height: 1.45,
@@ -322,7 +360,7 @@ class _CheckInScreenState extends State<CheckInScreen> {
                                   ),
                                 ),
                                 const SizedBox(width: 12),
-                                const Expanded(
+                                Expanded(
                                   child: Column(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
@@ -330,7 +368,7 @@ class _CheckInScreenState extends State<CheckInScreen> {
                                       Text(
                                         'Coordinator-issued code',
                                         style: TextStyle(
-                                          color: Color(0xFF334155),
+                                          color: AppColors.primaryText,
                                           fontSize: 11.5,
                                           fontWeight: FontWeight.w700,
                                         ),
@@ -374,7 +412,7 @@ class _CheckInScreenState extends State<CheckInScreen> {
                               FilteringTextInputFormatter.digitsOnly,
                               LengthLimitingTextInputFormatter(6),
                             ],
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: _darkHeading,
                               fontSize: 20,
                               fontWeight: FontWeight.w800,
@@ -405,7 +443,7 @@ class _CheckInScreenState extends State<CheckInScreen> {
                               ),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(14),
-                                borderSide: const BorderSide(
+                                borderSide: BorderSide(
                                   color: AppColors.border,
                                 ),
                               ),
@@ -449,10 +487,10 @@ class _CheckInScreenState extends State<CheckInScreen> {
                                 vertical: 10,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFFEF2F2),
+                                color: AppColors.softRedBg,
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
-                                  color: const Color(0xFFFECACA),
+                                  color: AppColors.softRedBorder,
                                 ),
                               ),
                               child: Row(
@@ -466,8 +504,8 @@ class _CheckInScreenState extends State<CheckInScreen> {
                                   Expanded(
                                     child: Text(
                                       _errorMessage!,
-                                      style: const TextStyle(
-                                        color: Color(0xFF991B1B),
+                                      style: TextStyle(
+                                        color: AppColors.softRedText,
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,
                                       ),
@@ -532,18 +570,38 @@ class _CheckInScreenState extends State<CheckInScreen> {
                       ),
                     ),
 
-                    // Top-right close button
+                    // Top-right close button (44x44 minimum touch target)
                     Positioned(
-                      top: 12,
-                      right: 12,
-                      child: IconButton(
-                        tooltip: 'Close',
-                        onPressed:
-                            isSubmitting ? null : () => Navigator.pop(context),
-                        icon: const Icon(
-                          Icons.close_rounded,
-                          size: 22,
-                          color: AppColors.secondaryText,
+                      top: 8,
+                      right: 8,
+                      child: SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: Center(
+                          child: Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: AppColors.elevatedSurface,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: IconButton(
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(
+                                minWidth: 44,
+                                minHeight: 44,
+                              ),
+                              tooltip: 'Close',
+                              onPressed: isSubmitting
+                                  ? null
+                                  : () => Navigator.pop(context),
+                              icon: Icon(
+                                Icons.close_rounded,
+                                size: 18,
+                                color: AppColors.secondaryText,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -551,8 +609,45 @@ class _CheckInScreenState extends State<CheckInScreen> {
                 ),
               ),
             ),
+          );
+
+    if (widget.asDialog) {
+      return AnimatedPadding(
+        duration: const Duration(milliseconds: 160),
+        curve: Curves.easeOut,
+        padding: MediaQuery.viewInsetsOf(context),
+        child: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+              child: modalCard,
+            ),
           ),
         ),
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: Container(
+              color: const Color(0xFF0F172A).withValues(alpha: 0.18),
+            ),
+          ),
+          SafeArea(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 24,
+                ),
+                child: modalCard,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

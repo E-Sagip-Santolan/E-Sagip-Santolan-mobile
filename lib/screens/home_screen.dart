@@ -5,6 +5,7 @@ import '../data/attendance_controller.dart';
 import '../data/auth_controller.dart';
 import '../data/operations_controller.dart';
 import '../theme/app_colors.dart';
+import '../widgets/operation_card.dart';
 import '../widgets/skeleton_loader.dart';
 import 'attendance/attendance_screen.dart';
 import 'attendance/participation_history_screen.dart';
@@ -25,7 +26,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   static const _logoAsset = 'assets/images/e-sagip_logo.png';
   static const _primaryBlue = Color(0xFF2563EB);
-  static const _darkHeading = Color(0xFF0F172A);
+  static Color get _darkHeading => AppColors.darkHeading;
   static const _navyCard = Color(0xFF172C59);
 
   @override
@@ -69,17 +70,6 @@ class _HomeScreenState extends State<HomeScreen> {
     };
   }
 
-  String _categoryLabel(Map<String, dynamic> operation) {
-    final skills = operation['skills'] as List<dynamic>? ?? [];
-    if (skills.isNotEmpty && skills.first is Map) {
-      final category = (skills.first as Map)['category']?.toString();
-      if (category != null && category.isNotEmpty) {
-        return category.toUpperCase();
-      }
-    }
-    return 'VOLUNTEER OPERATION';
-  }
-
   Future<void> _refresh() async {
     final controller = context.read<OperationsController>();
     final attendance = context.read<AttendanceController>();
@@ -92,6 +82,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     final authController = context.watch<AuthController>();
     final opsController = context.watch<OperationsController>();
     final attendanceController = context.watch<AttendanceController>();
@@ -122,7 +113,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // CURRENT RESPONSE / Active operations
-                  const Text(
+                  Text(
                     'CURRENT RESPONSE',
                     style: TextStyle(
                       color: AppColors.secondaryText,
@@ -134,7 +125,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 2),
                   Row(
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           'Active operations',
                           style: TextStyle(
@@ -148,9 +139,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         onPressed: () => widget.onNavigateToTab?.call(1),
                         style: TextButton.styleFrom(
                           foregroundColor: _primaryBlue,
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          minimumSize: const Size(44, 44),
                         ),
                         child: const Text(
                           'See all',
@@ -165,16 +155,16 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 12),
 
                   if (opsController.isLoading && featuredOperation == null)
-                    const FeaturedOperationSkeleton()
+                    const OperationCardSkeleton()
                   else if (featuredOperation != null)
-                    _buildFeaturedOperationCard(context, featuredOperation)
+                    OperationCard(operation: featuredOperation)
                   else
                     _buildEmptyOperationCard(),
 
                   const SizedBox(height: 24),
 
                   // Quick actions
-                  const Row(
+                  Row(
                     children: [
                       Expanded(
                         child: Text(
@@ -224,7 +214,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: _buildQuickAction(
                           icon: Icons.campaign_outlined,
                           title: 'Community',
-                          subtitle: 'Alerts & advisories',
+                          subtitle: 'Announcements & advisories',
                           onTap: () => widget.onNavigateToTab?.call(3),
                         ),
                       ),
@@ -260,7 +250,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   // Recent activity / Signed up tasks
                   Row(
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           'Recent activity',
                           style: TextStyle(
@@ -282,9 +272,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         },
                         style: TextButton.styleFrom(
                           foregroundColor: _primaryBlue,
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          minimumSize: const Size(44, 44),
                         ),
                         child: const Text(
                           'View history',
@@ -349,8 +338,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           Container(
                             width: 40,
                             height: 40,
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFEFF6FF),
+                            decoration: BoxDecoration(
+                              color: AppColors.softBlueBg,
                               shape: BoxShape.circle,
                             ),
                             child: const Icon(
@@ -360,7 +349,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
                           const SizedBox(width: 12),
-                          const Expanded(
+                          Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -491,7 +480,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           width: 44,
                           height: 44,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFEF3C7),
+                            color: AppColors.softAmberBg,
                             shape: BoxShape.circle,
                             border: Border.all(
                               color: Colors.white.withValues(alpha: 0.65),
@@ -501,8 +490,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: Center(
                             child: Text(
                               initials,
-                              style: const TextStyle(
-                                color: Color(0xFF78350F),
+                              style: TextStyle(
+                                color: AppColors.softAmberText,
                                 fontSize: 14,
                                 fontWeight: FontWeight.w800,
                               ),
@@ -521,214 +510,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildFeaturedOperationCard(
-    BuildContext context,
-    Map<String, dynamic> operation,
-  ) {
-    final startsAt = DateTime.tryParse(operation['starts_at']?.toString() ?? '');
-    final isFull = operation['is_full'] == true;
-    final remainingSlots = operation['remaining_slots'] ?? 0;
-    final signedUpCount = operation['signed_up_count'] ?? 0;
-
-    final timeLabel = startsAt != null
-        ? '${MaterialLocalizations.of(context).formatMediumDate(startsAt.toLocal())}, '
-            '${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(startsAt.toLocal()))}'
-        : 'Schedule TBA';
-
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => OperationDetailScreen(
-                operationId: operation['id'] as int,
-              ),
-            ),
-          );
-        },
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Map-style top banner
-            Container(
-              height: 108,
-              width: double.infinity,
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xFFDBEAFE), Color(0xFFEFF6FF)],
-                ),
-                borderRadius: BorderRadius.only(
-                  topLeft: Radius.circular(19),
-                  topRight: Radius.circular(19),
-                ),
-              ),
-              child: Center(
-                child: Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: _primaryBlue.withValues(alpha: 0.16),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.location_on_outlined,
-                    size: 24,
-                    color: _primaryBlue,
-                  ),
-                ),
-              ),
-            ),
-
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _categoryLabel(operation),
-                              style: const TextStyle(
-                                color: _primaryBlue,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.8,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              operation['title']?.toString() ?? '',
-                              style: const TextStyle(
-                                color: _darkHeading,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Icon(
-                        Icons.chevron_right_rounded,
-                        color: Color(0xFF94A3B8),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.access_time_rounded,
-                        size: 14,
-                        color: AppColors.secondaryText,
-                      ),
-                      const SizedBox(width: 5),
-                      Flexible(
-                        child: Text(
-                          timeLabel,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: AppColors.secondaryText,
-                            fontSize: 11.5,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.location_on_outlined,
-                        size: 14,
-                        color: AppColors.secondaryText,
-                      ),
-                      const SizedBox(width: 5),
-                      Expanded(
-                        child: Text(
-                          operation['location']?.toString() ?? '',
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: AppColors.secondaryText,
-                            fontSize: 11.5,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 12),
-                    child: Divider(height: 1, color: AppColors.border),
-                  ),
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFEFF6FF),
-                          borderRadius: BorderRadius.circular(99),
-                        ),
-                        child: Text(
-                          '$signedUpCount joined',
-                          style: const TextStyle(
-                            color: _primaryBlue,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      const Spacer(),
-                      Text(
-                        isFull ? 'Operation full' : '$remainingSlots slots left',
-                        style: TextStyle(
-                          color: isFull
-                              ? AppColors.error
-                              : const Color(0xFFEA580C),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildEmptyOperationCard() {
     return Container(
       width: double.infinity,
@@ -738,7 +519,7 @@ class _HomeScreenState extends State<HomeScreen> {
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: AppColors.border),
       ),
-      child: const Column(
+      child: Column(
         children: [
           Icon(
             Icons.assignment_outlined,
@@ -806,10 +587,10 @@ class _HomeScreenState extends State<HomeScreen> {
                         width: 40,
                         height: 40,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFEFF6FF),
+                          color: AppColors.softBlueBg,
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: Icon(icon, size: 20, color: _primaryBlue),
+                        child: Icon(icon, size: 20, color: AppColors.softBlueFg),
                       ),
                       const Spacer(),
                       const Icon(
@@ -824,7 +605,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: _darkHeading,
                       fontSize: 13.5,
                       fontWeight: FontWeight.w700,
@@ -836,7 +617,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppColors.secondaryText,
                       fontSize: 11,
                       fontWeight: FontWeight.w500,
@@ -977,8 +758,8 @@ class _HomeScreenState extends State<HomeScreen> {
               Container(
                 width: 40,
                 height: 40,
-                decoration: const BoxDecoration(
-                  color: Color(0xFFDCFCE7),
+                decoration: BoxDecoration(
+                  color: AppColors.softGreenBg,
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
@@ -994,7 +775,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: [
                     Text(
                       task['title']?.toString() ?? '',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: _darkHeading,
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
@@ -1003,7 +784,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(height: 2),
                     Text(
                       task['location']?.toString() ?? '',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppColors.secondaryText,
                         fontSize: 12,
                       ),

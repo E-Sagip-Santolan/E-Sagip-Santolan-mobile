@@ -112,12 +112,11 @@ void main() {
   });
 
   group('Phase 5 Task 1 — Mock Community Data & Controller', () {
-    test('loads alerts, announcements, advisories, centers, contacts, and tips',
+    test('loads announcements, advisories, centers, contacts, and tips',
         () async {
       final controller = CommunityController(MockCommunityRepository());
       await controller.loadAll();
 
-      expect(controller.emergencyAlerts, isNotEmpty);
       expect(controller.announcements, isNotEmpty);
       expect(controller.advisories, isNotEmpty);
       expect(controller.evacuationCenters.length, 3);
@@ -139,7 +138,7 @@ void main() {
 
   group('Phase 5 Task 1 — Community Screens & Phone Dialer', () {
     testWidgets(
-      'shows sections, red alert badge, 911 button, and navigates to all sub-screens',
+      'shows sections, announcements, advisories, 911 button, and navigates to all sub-screens',
       (tester) async {
         final launchedUris = <Uri>[];
         debugCommunityPhoneLauncher = (uri) async {
@@ -168,13 +167,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Always-visible 911 button & red Emergency Alert badge
+        // Always-visible 911 button; emergency alerts and strip nav bar are removed
         expect(find.text('911'), findsOneWidget);
-        expect(find.text('EMERGENCY ALERT'), findsOneWidget);
-        expect(
-          find.text('Orange Rainfall Warning — Marikina River Level Rising'),
-          findsOneWidget,
-        );
+        expect(find.text('EMERGENCY ALERT'), findsNothing);
+        expect(find.text('Alerts'), findsNothing);
         expect(find.text('ANNOUNCEMENTS'), findsOneWidget);
 
         // Scroll down to verify Advisories section renders below the fold
@@ -207,8 +203,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(launchedUris, contains(Uri(scheme: 'tel', path: '0286451098')));
 
-        // Go back to Community Hub
-        await tester.tap(find.text('Back to Community'));
+        // Go back to Community Hub via breadcrumb
+        await tester.tap(find.text('Community'));
         await tester.pumpAndSettle();
 
         // Navigate to Evacuation Centers
@@ -218,7 +214,7 @@ void main() {
         expect(find.text('Santolan Covered Court'), findsOneWidget);
 
         // Go back and open Disaster Guide -> opens Phase 7 GuideScreen
-        await tester.tap(find.text('Back to Community'));
+        await tester.tap(find.text('Community'));
         await tester.pumpAndSettle();
 
         await tester.tap(find.text('Disaster Guide'));
@@ -418,34 +414,34 @@ void main() {
         final controller = CommunityController(repo);
 
         // Initial loadAll fetches all 4 live endpoints with Bearer token
+        // and excludes emergency_alert items (keeping announcements & advisories)
         await controller.loadAll();
         expect(lastAuth, 'Bearer live-volunteer-token');
-        expect(controller.emergencyAlerts.length, 1);
         expect(
-          controller.emergencyAlerts.first['title'],
-          'Red Flood Alert — Marikina River',
+          controller.publishedItems
+              .where((i) => i['type'] == 'emergency_alert'),
+          isEmpty,
         );
         expect(controller.announcements.length, 1);
         expect(controller.evacuationCenters.length, 1);
         expect(controller.emergencyContacts.length, 1);
         expect(controller.tips.length, 1);
 
-        // Optional ?type= filter reaches GET /api/community?type=emergency_alert
-        final onlyAlerts = await repo.items(type: 'emergency_alert');
-        expect(onlyAlerts.length, 1);
+        // Optional ?type= filter reaches GET /api/community?type=announcement
+        final onlyAnnouncements = await repo.items(type: 'announcement');
+        expect(onlyAnnouncements.length, 1);
         expect(
           requestedUris.any(
             (u) =>
                 u.path.endsWith('/community') &&
-                u.queryParameters['type'] == 'emergency_alert',
+                u.queryParameters['type'] == 'announcement',
           ),
           true,
         );
 
-        // Admin archives the alert -> pull-to-refresh removes it from feed
+        // Pull-to-refresh keeps announcements cleanly
         alertArchived = true;
         await controller.loadItems();
-        expect(controller.emergencyAlerts, isEmpty);
         expect(controller.announcements.length, 1);
 
         // Expired token reports 401 and clears storage

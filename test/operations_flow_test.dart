@@ -127,14 +127,39 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Flood Relief Distribution'), findsOneWidget);
-        expect(find.text('8 of 20 slots left'), findsOneWidget);
+        // Open operations sort before Ongoing operations
+        expect(find.text('Post-Flood Medical Mission'), findsOneWidget);
+        expect(find.text('15 of 25 slots left'), findsOneWidget);
 
-        // Open Flood Relief Distribution detail
-        await tester.tap(find.text('Flood Relief Distribution'));
+        // Scroll to Ongoing operation (Flood Relief Distribution) below Open ops
+        final ongoingBtnFinder = find.widgetWithText(FilledButton, 'Ongoing');
+        await tester.scrollUntilVisible(
+          ongoingBtnFinder,
+          250,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.ensureVisible(ongoingBtnFinder);
+        await tester.pumpAndSettle();
+        expect(ongoingBtnFinder, findsOneWidget);
+        await tester.tap(ongoingBtnFinder);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('You cannot join an ongoing operation.'),
+          findsOneWidget,
+        );
+
+        // Scroll back up to scheduled open operation (Post-Flood Medical Mission) and open detail
+        await tester.scrollUntilVisible(
+          find.text('Post-Flood Medical Mission'),
+          -250,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.ensureVisible(find.text('Post-Flood Medical Mission'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Post-Flood Medical Mission'));
         await tester.pumpAndSettle();
 
-        expect(find.text('12 / 20 (8 left)'), findsOneWidget);
+        expect(find.text('10 / 25 (15 left)'), findsOneWidget);
 
         // Scroll to Join Operation button and tap it
         await tester.scrollUntilVisible(
@@ -142,6 +167,8 @@ void main() {
           200,
           scrollable: find.byType(Scrollable).first,
         );
+        await tester.ensureVisible(find.text('Join Operation'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Join Operation'));
         await tester.pumpAndSettle();
 
@@ -170,7 +197,7 @@ void main() {
         await tester.tap(dialogJoinFinder);
         await tester.pumpAndSettle();
 
-        expect(find.text('13 / 20 (7 left)'), findsOneWidget);
+        expect(find.text('11 / 25 (14 left)'), findsOneWidget);
         expect(find.text('Cancel Signup'), findsOneWidget);
         expect(controller.myTasks.length, 1);
 
@@ -186,7 +213,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Flood Relief Distribution'), findsOneWidget);
+        expect(find.text('Post-Flood Medical Mission'), findsOneWidget);
         expect(find.text('Cancel'), findsOneWidget);
 
         // Cancel directly from My Tasks
@@ -197,7 +224,8 @@ void main() {
 
         expect(find.text('No active duty'), findsOneWidget);
         expect(controller.myTasks, isEmpty);
-        expect(controller.operations.first['remaining_slots'], 8);
+        final op3 = controller.operations.firstWhere((op) => op['id'] == 3);
+        expect(op3['remaining_slots'], 15);
       },
     );
 
@@ -285,7 +313,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('No available operations yet.'), findsOneWidget);
+      expect(find.text('No available operations yet'), findsOneWidget);
 
       // Error state on OperationsScreen
       await tester.pumpWidget(

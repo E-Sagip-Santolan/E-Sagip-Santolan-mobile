@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 
 import '../../data/auth_controller.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/password_strength_meter.dart';
+import '../../widgets/unsaved_changes_dialog.dart';
 
 class ChangePasswordScreen extends StatefulWidget {
   const ChangePasswordScreen({super.key});
@@ -15,7 +17,7 @@ class ChangePasswordScreen extends StatefulWidget {
 class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   static const _primaryBlue = Color(0xFF2563EB);
   static const _buttonBlue = Color(0xFF3B82F6);
-  static const _darkHeading = Color(0xFF0F172A);
+  static Color get _darkHeading => AppColors.darkHeading;
   static const _mutedIcon = Color(0xFF94A3B8);
 
   final _formKey = GlobalKey<FormState>();
@@ -106,22 +108,53 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     );
   }
 
+  bool get _hasUnsavedChanges =>
+      _currentPasswordController.text.isNotEmpty ||
+      _newPasswordController.text.isNotEmpty ||
+      _confirmPasswordController.text.isNotEmpty;
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        if (!_hasUnsavedChanges || _submitting) {
+          Navigator.pop(context);
+          return;
+        }
+        final discard = await showUnsavedChangesDialog(context);
+        if (discard && context.mounted) {
+          Navigator.pop(context);
+        }
+      },
+      child: Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
-        title: const Text(
-          'Change Password',
-          style: TextStyle(
-            color: _darkHeading,
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-          ),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Profile › Change Password',
+              style: TextStyle(
+                color: AppColors.secondaryText,
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            Text(
+              'Change Password',
+              style: TextStyle(
+                color: _darkHeading,
+                fontSize: 16.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
         ),
-        bottom: const PreferredSize(
+        bottom: PreferredSize(
           preferredSize: Size.fromHeight(1),
           child: Divider(height: 1, color: AppColors.border),
         ),
@@ -141,17 +174,18 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 ),
                 child: Form(
                   key: _formKey,
+                  autovalidateMode: AutovalidateMode.onUnfocus,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFEFF6FF),
+                          color: AppColors.softBlueBg,
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: const Color(0xFFBFDBFE)),
+                          border: Border.all(color: AppColors.softBlueBorder),
                         ),
-                        child: const Row(
+                        child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Icon(
@@ -164,7 +198,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                               child: Text(
                                 'Changing your password automatically signs out other devices while keeping you signed in here.',
                                 style: TextStyle(
-                                  color: Color(0xFF1E3A8A),
+                                  color: AppColors.softBlueFg,
                                   fontSize: 11.5,
                                   height: 1.4,
                                 ),
@@ -175,7 +209,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       ),
                       const SizedBox(height: 18),
 
-                      const Text(
+                      Text(
                         'Current password',
                         style: TextStyle(
                           color: _darkHeading,
@@ -205,7 +239,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       ),
                       const SizedBox(height: 14),
 
-                      const Text(
+                      Text(
                         'New password',
                         style: TextStyle(
                           color: _darkHeading,
@@ -219,32 +253,30 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         obscureText: _obscureNew,
                         enabled: !_submitting,
                         decoration: _inputDecoration(
-                          hint: 'At least 8 characters (letters & numbers)',
+                          hint: '8+ chars with upper, lower, number & symbol',
                           icon: Icons.vpn_key_outlined,
                           obscure: _obscureNew,
                           onToggle: () =>
                               setState(() => _obscureNew = !_obscureNew),
                         ),
                         validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'New password is required.';
-                          }
-                          if (value.length < 8) {
-                            return 'Password must be at least 8 characters.';
-                          }
-                          if (!RegExp(r'[A-Za-z]').hasMatch(value) ||
-                              !RegExp(r'[0-9]').hasMatch(value)) {
-                            return 'Password must contain letters and numbers.';
-                          }
+                          final policyError = PasswordPolicy.validate(
+                            value,
+                            requiredMessage: 'New password is required.',
+                          );
+                          if (policyError != null) return policyError;
                           if (value == _currentPasswordController.text) {
                             return 'New password must be different from your current password.';
                           }
                           return null;
                         },
                       ),
+                      PasswordStrengthMeter(
+                        controller: _newPasswordController,
+                      ),
                       const SizedBox(height: 14),
 
-                      const Text(
+                      Text(
                         'Confirm new password',
                         style: TextStyle(
                           color: _darkHeading,
@@ -281,9 +313,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFEF2F2),
+                            color: AppColors.softRedBg,
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: const Color(0xFFFECACA)),
+                            border: Border.all(color: AppColors.softRedBorder),
                           ),
                           child: Row(
                             children: [
@@ -296,8 +328,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                               Expanded(
                                 child: Text(
                                   _errorMessage!,
-                                  style: const TextStyle(
-                                    color: Color(0xFF991B1B),
+                                  style: TextStyle(
+                                    color: AppColors.softRedText,
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -346,6 +378,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           ),
         ),
       ),
+    ),
     );
   }
 }

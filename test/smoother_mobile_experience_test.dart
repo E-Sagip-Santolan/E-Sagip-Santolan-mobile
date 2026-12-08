@@ -199,7 +199,7 @@ class _SlowAuthRepository implements AuthRepository {
 
 void main() {
   testWidgets(
-    'Shows 4s friendly server wake-up banner with Continue Offline and loads cached operations',
+    'Shows skeleton loading without wake-up banner and supports loading cached operations offline',
     (tester) async {
       final cache = LocalCache(storage: SecureLocalCacheStorage(useMemoryOnly: true));
       await cache.saveJson(LocalCache.operationsKey, [
@@ -235,17 +235,17 @@ void main() {
       );
       await tester.pump();
 
-      // Immediate skeleton placeholder while loading
+      // Immediate skeleton placeholder while loading (no wake-up banner)
       expect(find.byType(OperationCardSkeleton), findsAtLeastNWidgets(2));
       expect(find.text(serverWakeUpMessage), findsNothing);
 
-      // After 4 seconds, friendly wake-up banner & Continue Offline appear
+      // Even after 4 seconds, stays on clean skeleton loading without wake-up banner
       await tester.pump(const Duration(seconds: 4));
-      expect(find.text(serverWakeUpMessage), findsOneWidget);
-      expect(find.text('Continue Offline'), findsOneWidget);
+      expect(find.byType(OperationCardSkeleton), findsAtLeastNWidgets(2));
+      expect(find.text(serverWakeUpMessage), findsNothing);
 
-      // Tapping Continue Offline immediately renders cached operations
-      await tester.tap(find.text('Continue Offline'));
+      // Offline cache fallback still works when invoked
+      await controller.useCachedDataOffline();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
@@ -277,8 +277,8 @@ void main() {
       expect(find.byType(MyTasksSkeleton), findsOneWidget);
 
       await tester.pump(const Duration(seconds: 4));
-      expect(find.text(serverWakeUpMessage), findsOneWidget);
-      expect(find.text('Continue Offline'), findsOneWidget);
+      expect(find.byType(MyTasksSkeleton), findsOneWidget);
+      expect(find.text(serverWakeUpMessage), findsNothing);
 
       opsRepo.myOpsCompleter.complete([]);
       await tester.pump();
@@ -300,8 +300,8 @@ void main() {
       expect(find.byType(CommunityHubSkeleton), findsOneWidget);
 
       await tester.pump(const Duration(seconds: 4));
-      expect(find.text(serverWakeUpMessage), findsOneWidget);
-      expect(find.text('Continue Offline'), findsOneWidget);
+      expect(find.byType(CommunityHubSkeleton), findsOneWidget);
+      expect(find.text(serverWakeUpMessage), findsNothing);
 
       commRepo.itemsCompleter.complete([]);
       commRepo.centersCompleter.complete([]);

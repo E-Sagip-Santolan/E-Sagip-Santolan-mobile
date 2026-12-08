@@ -1,6 +1,6 @@
 abstract class CommunityRepository {
-  /// Returns published community items (announcements, advisories, emergency alerts).
-  /// Optional [type] filters by `announcement`, `advisory`, or `emergency_alert`.
+  /// Returns published community items (announcements and advisories).
+  /// Optional [type] filters by `announcement` or `advisory`.
   Future<List<Map<String, dynamic>>> items({String? type});
 
   /// Returns Barangay Santolan evacuation centers.

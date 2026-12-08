@@ -23,17 +23,14 @@ class SafetyReminderDialog extends StatefulWidget {
 
 class _SafetyReminderDialogState extends State<SafetyReminderDialog> {
   static const _primaryBlue = Color(0xFF2563EB);
-  static const _amberBg = Color(0xFFFEF3C7);
+  static Color get _amberBg => AppColors.softAmberBg;
   static const _amberColor = Color(0xFFD97706);
-  static const _darkHeading = Color(0xFF0F172A);
+  static Color get _darkHeading => AppColors.darkHeading;
 
   bool _acknowledged = false;
 
   @override
   Widget build(BuildContext context) {
-    final versionLabel = (widget.version != null && widget.version!.isNotEmpty)
-        ? widget.version!
-        : '1.0';
     final subtitleParts = [
       if (widget.operationTitle != null && widget.operationTitle!.isNotEmpty)
         widget.operationTitle!,
@@ -73,10 +70,10 @@ class _SafetyReminderDialogState extends State<SafetyReminderDialog> {
               ),
               const SizedBox(height: 16),
 
-              // Version eyebrow
-              Text(
-                'SAFETY REMINDER · VERSION $versionLabel',
-                style: const TextStyle(
+              // Eyebrow
+              const Text(
+                'SAFETY REMINDER',
+                style: TextStyle(
                   color: _amberColor,
                   fontSize: 10.5,
                   fontWeight: FontWeight.w800,
@@ -86,7 +83,7 @@ class _SafetyReminderDialogState extends State<SafetyReminderDialog> {
               const SizedBox(height: 6),
 
               // Heading
-              const Text(
+              Text(
                 'Before you join this operation',
                 style: TextStyle(
                   color: _darkHeading,
@@ -100,7 +97,7 @@ class _SafetyReminderDialogState extends State<SafetyReminderDialog> {
                 const SizedBox(height: 6),
                 Text(
                   subtitleParts.join(' · '),
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppColors.secondaryText,
                     fontSize: 12,
                   ),
@@ -119,8 +116,8 @@ class _SafetyReminderDialogState extends State<SafetyReminderDialog> {
                 ),
                 child: Text(
                   widget.reminder,
-                  style: const TextStyle(
-                    color: Color(0xFF334155),
+                  style: TextStyle(
+                    color: AppColors.primaryText,
                     fontSize: 12.5,
                     height: 1.5,
                   ),
@@ -139,7 +136,7 @@ class _SafetyReminderDialogState extends State<SafetyReminderDialog> {
                   ),
                   decoration: BoxDecoration(
                     color: _acknowledged
-                        ? const Color(0xFFEFF6FF)
+                        ? AppColors.softBlueBg
                         : AppColors.surface,
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
@@ -229,7 +226,7 @@ class _SafetyReminderDialogState extends State<SafetyReminderDialog> {
                 height: 42,
                 child: TextButton(
                   style: TextButton.styleFrom(
-                    backgroundColor: const Color(0xFFF1F5F9),
+                    backgroundColor: AppColors.elevatedSurface,
                     foregroundColor: const Color(0xFF475569),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),

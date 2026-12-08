@@ -1,7 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../data/community_controller.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/skeleton_loader.dart';
 
@@ -68,23 +70,27 @@ class Emergency911Button extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
           onTap: () => launchPhoneCall(context, '911'),
-          child: const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.call_rounded, size: 15, color: Colors.white),
-                SizedBox(width: 5),
-                Text(
-                  '911',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.3,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.call_rounded, size: 15, color: Colors.white),
+                  SizedBox(width: 5),
+                  Text(
+                    '911',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.3,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -108,8 +114,9 @@ class CommunityHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.surface,
         border: Border(
           bottom: BorderSide(color: AppColors.border, width: 1),
@@ -120,31 +127,59 @@ class CommunityHeader extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (showBack) ...[
-            InkWell(
-              borderRadius: BorderRadius.circular(8),
-              onTap: () => Navigator.pop(context),
-              child: const Padding(
-                padding: EdgeInsets.only(top: 2, bottom: 6, right: 8),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.chevron_left_rounded,
-                      size: 18,
-                      color: Color(0xFF2563EB),
+            Row(
+              children: [
+                InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => Navigator.pop(context),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: 44,
+                      minHeight: 44,
                     ),
-                    SizedBox(width: 2),
-                    Text(
-                      'Back to Community',
-                      style: TextStyle(
-                        color: Color(0xFF2563EB),
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
+                    child: const Padding(
+                      padding: EdgeInsets.only(right: 8),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.chevron_left_rounded,
+                            size: 18,
+                            color: Color(0xFF2563EB),
+                          ),
+                          SizedBox(width: 2),
+                          Text(
+                            'Community',
+                            style: TextStyle(
+                              color: Color(0xFF2563EB),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
+                  ),
                 ),
-              ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 14,
+                  color: AppColors.secondaryText,
+                ),
+                const SizedBox(width: 2),
+                Flexible(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: AppColors.secondaryText,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
           Row(
@@ -156,8 +191,8 @@ class CommunityHeader extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
-                        color: Color(0xFF0F172A),
+                      style: TextStyle(
+                        color: AppColors.darkHeading,
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.2,
@@ -166,7 +201,7 @@ class CommunityHeader extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       subtitle,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppColors.secondaryText,
                         fontSize: 12,
                       ),
@@ -185,18 +220,40 @@ class CommunityHeader extends StatelessWidget {
 }
 
 /// Red 24/7 Emergency Hotline Banner matching Figma 470:163 / 470:282 / 470:570.
+/// Reads the primary contact dynamically from [CommunityController.emergencyContacts]
+/// and falls back to [fallbackLabel] / [fallbackNumber] when offline or empty.
 class EmergencyHotlineBanner extends StatelessWidget {
-  final String label;
-  final String number;
+  final String? label;
+  final String? number;
+
+  static const String fallbackLabel = 'BRGY. COMMAND CENTER · 24/7';
+  static const String fallbackNumber = '(02) 8551 5409';
 
   const EmergencyHotlineBanner({
     super.key,
-    this.label = 'EMERGENCY HOTLINE · 24/7',
-    this.number = '(02) 8645-1098',
+    this.label,
+    this.number,
   });
+
+  CommunityController? _maybeCommunity(BuildContext context) {
+    try {
+      return Provider.of<CommunityController>(context);
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final primary = _maybeCommunity(context)?.primaryEmergencyContact;
+    final apiName = primary?['name']?.toString().trim() ?? '';
+    final apiPhone = primary?['phone_number']?.toString().trim() ?? '';
+
+    final resolvedLabel = label ??
+        (apiName.isNotEmpty ? '${apiName.toUpperCase()} · 24/7' : fallbackLabel);
+    final resolvedNumber =
+        number ?? (apiPhone.isNotEmpty ? apiPhone : fallbackNumber);
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -232,7 +289,7 @@ class EmergencyHotlineBanner extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  label,
+                  resolvedLabel,
                   style: const TextStyle(
                     color: Color(0xFFFFE0E0),
                     fontSize: 9,
@@ -242,7 +299,7 @@ class EmergencyHotlineBanner extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  number,
+                  resolvedNumber,
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 15,
@@ -258,7 +315,7 @@ class EmergencyHotlineBanner extends StatelessWidget {
             borderRadius: BorderRadius.circular(10),
             child: InkWell(
               borderRadius: BorderRadius.circular(10),
-              onTap: () => launchPhoneCall(context, number),
+              onTap: () => launchPhoneCall(context, resolvedNumber),
               child: const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 13, vertical: 9),
                 child: Row(
@@ -454,6 +511,7 @@ class CommunityEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
@@ -480,7 +538,7 @@ class CommunityEmptyState extends StatelessWidget {
           Text(
             subtitle,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               color: AppColors.secondaryText,
               fontSize: 12,
               height: 1.4,
