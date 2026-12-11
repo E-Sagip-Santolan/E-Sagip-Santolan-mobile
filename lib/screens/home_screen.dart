@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../data/attendance_controller.dart';
 import '../data/auth_controller.dart';
 import '../data/operations_controller.dart';
+import '../data/volunteer_services_repository.dart';
 import '../theme/app_colors.dart';
 import '../widgets/operation_card.dart';
 import '../widgets/skeleton_loader.dart';
@@ -29,6 +30,20 @@ class _HomeScreenState extends State<HomeScreen> {
   static Color get _darkHeading => AppColors.darkHeading;
   static const _navyCard = Color(0xFF172C59);
 
+  final VolunteerServicesRepository _volunteerServices =
+      VolunteerServicesRepository();
+  Map<String, dynamic>? _readinessSummary;
+
+  Future<void> _loadReadinessSummary() async {
+    try {
+      final summary = await _volunteerServices.fetchReadinessSummary();
+      if (!mounted || summary.isEmpty) return;
+      setState(() => _readinessSummary = summary);
+    } catch (_) {
+      // Non-fatal: keep home usable even if offline or weather API unavailable
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -45,6 +60,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (attendanceController.records.isEmpty) {
         attendanceController.loadHistory();
       }
+      _loadReadinessSummary();
     });
   }
 
@@ -77,6 +93,7 @@ class _HomeScreenState extends State<HomeScreen> {
       controller.loadOperations(),
       controller.loadMyTasks(),
       attendance.loadHistory(),
+      _loadReadinessSummary(),
     ]);
   }
 
@@ -112,6 +129,11 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (_readinessSummary != null) ...[
+                    _buildWeatherReadinessCard(_readinessSummary!),
+                    const SizedBox(height: 18),
+                  ],
+
                   // CURRENT RESPONSE / Active operations
                   Text(
                     'CURRENT RESPONSE',
@@ -382,6 +404,151 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildWeatherReadinessCard(Map<String, dynamic> summary) {
+    final weather = summary['seasonal_weather'] is Map
+        ? Map<String, dynamic>.from(summary['seasonal_weather'] as Map)
+        : const <String, dynamic>{};
+    final current = weather['current'] is Map
+        ? Map<String, dynamic>.from(weather['current'] as Map)
+        : const <String, dynamic>{};
+    final tempC = (current['temperature_c'] as num?)?.toDouble();
+    final precipMm = (current['precipitation_mm'] as num?)?.toDouble();
+    final condition = current['condition']?.toString().trim() ?? 'Partly cloudy';
+    final readinessLevel =
+        weather['readiness_level']?.toString().toLowerCase() ?? 'normal';
+    final location =
+        weather['location']?.toString() ?? 'Barangay Santolan, Pasig City';
+    final planningNote = summary['planning_note']?.toString() ??
+        'Weather data is for Barangay Santolan volunteer readiness planning only.';
+
+    final (levelLabel, levelBg, levelFg, weatherIcon) = switch (readinessLevel) {
+      'high' || 'elevated' => (
+          'Elevated Readiness',
+          AppColors.softRedBg,
+          AppColors.softRedText,
+          Icons.thunderstorm_outlined,
+        ),
+      'moderate' => (
+          'Moderate Readiness',
+          AppColors.softAmberBg,
+          AppColors.softAmberText,
+          Icons.umbrella_outlined,
+        ),
+      _ => (
+          'Normal Readiness',
+          AppColors.softGreenBg,
+          AppColors.softGreenText,
+          Icons.wb_sunny_outlined,
+        ),
+    };
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: AppColors.softBlueBg,
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Icon(
+                  weatherIcon,
+                  size: 22,
+                  color: AppColors.softBlueFg,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      location,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: AppColors.secondaryText,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      tempC != null
+                          ? '${tempC.toStringAsFixed(1)}°C · $condition'
+                          : condition,
+                      style: TextStyle(
+                        color: _darkHeading,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 9,
+                  vertical: 4.5,
+                ),
+                decoration: BoxDecoration(
+                  color: levelBg,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Text(
+                  levelLabel,
+                  style: TextStyle(
+                    color: levelFg,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (precipMm != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Precipitation: ${precipMm.toStringAsFixed(1)} mm · Source: Open-Meteo',
+              style: TextStyle(
+                color: AppColors.secondaryText,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+          const SizedBox(height: 6),
+          Text(
+            planningNote,
+            style: TextStyle(
+              color: AppColors.secondaryText,
+              fontSize: 10.5,
+              height: 1.35,
+            ),
+          ),
+        ],
       ),
     );
   }

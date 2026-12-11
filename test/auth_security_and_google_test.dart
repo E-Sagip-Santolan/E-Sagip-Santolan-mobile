@@ -365,7 +365,8 @@ void main() {
           find.text('Verified Gmail pre-filled (maria.santolan@gmail.com)'),
           findsOneWidget,
         );
-        expect(find.text('Maria Santos'), findsOneWidget);
+        expect(find.text('Maria'), findsOneWidget);
+        expect(find.text('Santos'), findsOneWidget);
         expect(find.text('maria.santolan@gmail.com'), findsOneWidget);
       },
     );
@@ -402,7 +403,8 @@ void main() {
           find.text('Verified Gmail pre-filled (pedro.santolan@gmail.com)'),
           findsOneWidget,
         );
-        expect(find.text('Pedro Reyes'), findsOneWidget);
+        expect(find.text('Pedro'), findsOneWidget);
+        expect(find.text('Reyes'), findsOneWidget);
         expect(find.text('pedro.santolan@gmail.com'), findsOneWidget);
       },
     );

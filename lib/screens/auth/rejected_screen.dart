@@ -8,10 +8,12 @@ import 'register_screen.dart';
 
 class RejectedScreen extends StatelessWidget {
   final String? reason;
+  final List<String> reasons;
 
   const RejectedScreen({
     super.key,
     this.reason,
+    this.reasons = const [],
   });
 
   static Color get _redBadgeBg => AppColors.softRedBg;
@@ -19,7 +21,7 @@ class RejectedScreen extends StatelessWidget {
   static Color get _redCardBg => AppColors.softRedBg;
   static const _redIcon = Color(0xFFDC2626);
   static Color get _redTitle => AppColors.softRedText;
-  static const _redBody = Color(0xFF7F1D1D);
+  static Color get _redBody => AppColors.primaryText;
 
   Future<void> _logout(BuildContext context) async {
     HapticFeedback.lightImpact();
@@ -39,8 +41,17 @@ class RejectedScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final authController = context.watch<AuthController>();
-    final trimmedReason = reason?.trim();
-    final hasReason = trimmedReason != null && trimmedReason.isNotEmpty;
+    final trimmedReason = reason?.trim() ?? '';
+    final effectiveReasons =
+        reasons.isNotEmpty ? reasons : authController.rejectionReasons;
+    final hasBullets = effectiveReasons.isNotEmpty;
+    final hasNote = trimmedReason.isNotEmpty &&
+        (!hasBullets ||
+            (effectiveReasons.length == 1 &&
+                effectiveReasons.first != trimmedReason) ||
+            effectiveReasons.length > 1 &&
+                !effectiveReasons.every((r) => trimmedReason.contains(r)));
+    final hasAnyFeedback = hasBullets || trimmedReason.isNotEmpty;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -133,8 +144,8 @@ class RejectedScreen extends StatelessWidget {
 
                           // Subtitle
                           Text(
-                            hasReason
-                                ? "Your registration didn't meet our verification requirements.\nPlease review the reason below."
+                            hasAnyFeedback
+                                ? "Your registration didn't meet our verification requirements.\nPlease review what to fix below and resubmit."
                                 : "Your registration didn't meet our verification requirements.",
                             textAlign: TextAlign.center,
                             style: TextStyle(
@@ -145,7 +156,7 @@ class RejectedScreen extends StatelessWidget {
                             ),
                           ),
 
-                          if (hasReason) ...[
+                          if (hasAnyFeedback) ...[
                             const SizedBox(height: 17),
                             Container(
                               width: double.infinity,
@@ -159,7 +170,7 @@ class RejectedScreen extends StatelessWidget {
                                 border: Border.all(color: _redBorder),
                               ),
                               child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Container(
                                     width: 36,
@@ -183,24 +194,105 @@ class RejectedScreen extends StatelessWidget {
                                           CrossAxisAlignment.start,
                                       children: [
                                         Text(
-                                          'Reason',
+                                          hasBullets &&
+                                                  effectiveReasons.length > 1
+                                              ? 'Reasons to fix'
+                                              : 'Reason to fix',
                                           style: TextStyle(
                                             color: _redTitle,
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w700,
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w800,
                                             height: 1.4,
                                           ),
                                         ),
-                                        const SizedBox(height: 3),
-                                        Text(
-                                          trimmedReason,
-                                          style: const TextStyle(
-                                            color: _redBody,
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.w400,
-                                            height: 1.4,
+                                        const SizedBox(height: 5),
+                                        if (hasBullets)
+                                          ...effectiveReasons.map(
+                                            (bullet) => Padding(
+                                              padding: const EdgeInsets.only(
+                                                bottom: 4,
+                                              ),
+                                              child: Row(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Padding(
+                                                    padding:
+                                                        const EdgeInsets.only(
+                                                      top: 5,
+                                                      right: 7,
+                                                    ),
+                                                    child: Container(
+                                                      width: 5,
+                                                      height: 5,
+                                                      decoration:
+                                                          const BoxDecoration(
+                                                        color: _redIcon,
+                                                        shape: BoxShape.circle,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  Expanded(
+                                                    child: Text(
+                                                      bullet,
+                                                      style: TextStyle(
+                                                        color: _redBody,
+                                                        fontSize: 11,
+                                                        fontWeight:
+                                                            FontWeight.w500,
+                                                        height: 1.4,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
                                           ),
-                                        ),
+                                        if (!hasBullets &&
+                                            trimmedReason.isNotEmpty)
+                                          Row(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Padding(
+                                                padding: const EdgeInsets.only(
+                                                  top: 5,
+                                                  right: 7,
+                                                ),
+                                                child: Container(
+                                                  width: 5,
+                                                  height: 5,
+                                                  decoration:
+                                                      const BoxDecoration(
+                                                    color: _redIcon,
+                                                    shape: BoxShape.circle,
+                                                  ),
+                                                ),
+                                              ),
+                                              Expanded(
+                                                child: Text(
+                                                  trimmedReason,
+                                                  style: TextStyle(
+                                                    color: _redBody,
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.w500,
+                                                    height: 1.4,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          )
+                                        else if (hasNote) ...[
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            trimmedReason,
+                                            style: TextStyle(
+                                              color: AppColors.secondaryText,
+                                              fontSize: 10.5,
+                                              height: 1.4,
+                                            ),
+                                          ),
+                                        ],
                                       ],
                                     ),
                                   ),

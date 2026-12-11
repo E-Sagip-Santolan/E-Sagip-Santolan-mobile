@@ -288,11 +288,17 @@ void main() {
         final stubRepo = _StubResubmitAuthRepository({
           'id': 12,
           'name': 'Juan Dela Cruz',
+          'first_name': 'Juan',
+          'last_name': 'Dela Cruz',
           'email': 'rejected@example.com',
           'status': 'rejected',
           'rejection_reason': 'Address was incomplete.',
+          'rejection_reasons': [
+            'Blurry or unreadable Valid ID',
+            'Incomplete Santolan zone',
+          ],
           'contact_number': '09171234567',
-          'address_area': 'Zone 1, Santolan',
+          'address_area': 'Blk 1, Sitio Tawiran',
           'birthdate': '2000-05-14',
           'is_resident': true,
           'skills': [
@@ -312,6 +318,10 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+
+        // Renders bullet-point rejection reasons
+        expect(find.text('Blurry or unreadable Valid ID'), findsOneWidget);
+        expect(find.text('Incomplete Santolan zone'), findsOneWidget);
 
         // Tap Edit & Resubmit
         await tester.tap(find.text('Edit & Resubmit'));
@@ -429,10 +439,12 @@ void main() {
         final stubRepo = _StubResubmitAuthRepository({
           'id': 15,
           'name': 'Maria Santos',
+          'first_name': 'Maria',
+          'last_name': 'Santos',
           'email': 'maria@example.com',
           'status': 'rejected',
           'contact_number': '09171234567',
-          'address_area': 'Zone 2, Santolan',
+          'address_area': 'Ilaya / Barangay Proper',
           'birthdate': '1999-03-10',
           'is_resident': true,
           'skills': [],

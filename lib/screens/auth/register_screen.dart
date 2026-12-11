@@ -5,8 +5,10 @@ import 'package:provider/provider.dart';
 
 import '../../data/auth_controller.dart';
 import '../../data/skills_repository.dart';
+import '../../data/zones_repository.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/name_capitalization_formatter.dart';
+import '../../utils/structured_name.dart';
 import '../../widgets/google_sign_in_button.dart';
 import '../../widgets/password_strength_meter.dart';
 import '../../widgets/skeleton_loader.dart';
@@ -52,15 +54,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _imagePicker = ImagePicker();
   int _currentStep = 0;
 
-  final _nameController = TextEditingController();
+  final _lastNameController = TextEditingController();
+  final _firstNameController = TextEditingController();
+  final _middleNameController = TextEditingController();
+  String _nameExtension = '';
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
   final _contactController = TextEditingController();
-  final _addressController = TextEditingController();
+  final _addressDetailController = TextEditingController();
   final _trainingController = TextEditingController();
 
   late final SkillsRepository _skillsRepository;
+  final ZonesRepository _zonesRepository = ZonesRepository();
+
+  List<SantolanZone> _zones = ZonesRepository.fallbackZones;
+  String? _selectedZoneName;
+  bool _loadingZones = true;
 
   Map<String, List<Skill>> _skillCategories = {};
   final Set<int> _selectedSkills = {};
@@ -73,6 +83,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
   String? _idMimeType;
   String? _idError;
   bool _pickingId = false;
+
+  Uint8List? _selfieImageBytes;
+  String? _selfieFileName;
+  String? _selfieMimeType;
+  String? _selfieError;
+  bool _pickingSelfie = false;
 
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
@@ -95,13 +111,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _skillsRepository = widget.skillsRepository ?? SkillsRepository();
     _emailFocusNode.addListener(_onEmailFocusChanged);
     _loadSkills();
+    _loadZones();
     if (!widget.isResubmit &&
         widget.initialGoogleIdToken != null &&
         widget.initialGoogleIdToken!.trim().isNotEmpty) {
       _googleIdToken = widget.initialGoogleIdToken!.trim();
       final gName = widget.initialGoogleName?.trim() ?? '';
       final gEmail = widget.initialGoogleEmail?.trim() ?? '';
-      if (gName.isNotEmpty) _nameController.text = gName;
+      if (gName.isNotEmpty) {
+        final parsed = StructuredName.fromFullName(gName);
+        _firstNameController.text = parsed.firstName;
+        _middleNameController.text = parsed.middleName;
+        _lastNameController.text = parsed.lastName;
+        _nameExtension = parsed.nameExtension;
+      }
       if (gEmail.isNotEmpty) {
         _emailController.text = gEmail;
         _lastVerifiedAvailableEmail = gEmail.toLowerCase();
@@ -137,13 +160,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
   void _prefillFromUser(Map<String, dynamic>? user) {
     if (user == null) return;
 
-    final name = user['name']?.toString().trim() ?? '';
+    final structured = StructuredName.fromUser(user);
     final email = user['email']?.toString().trim() ?? '';
     final rawContact =
         (user['contact_number'] ?? user['phone'])?.toString().trim() ?? '';
     final digitsContact = rawContact.replaceAll(RegExp(r'[^0-9]'), '');
     final address =
         (user['address_area'] ?? user['address'])?.toString().trim() ?? '';
+    final splitAddr = ZonesRepository.splitAddress(address, _zones);
     final training = user['training']?.toString().trim() ?? '';
     final rawBirthdate =
         (user['birthdate'] ?? user['birth_date'])?.toString().trim() ?? '';
@@ -151,8 +175,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final rawSkills = user['skills'] is List ? user['skills'] as List : [];
 
     setState(() {
-      if (_nameController.text.isEmpty && name.isNotEmpty) {
-        _nameController.text = name;
+      if (_firstNameController.text.isEmpty &&
+          structured.firstName.isNotEmpty) {
+        _firstNameController.text = structured.firstName;
+      }
+      if (_middleNameController.text.isEmpty &&
+          structured.middleName.isNotEmpty) {
+        _middleNameController.text = structured.middleName;
+      }
+      if (_lastNameController.text.isEmpty && structured.lastName.isNotEmpty) {
+        _lastNameController.text = structured.lastName;
+      }
+      if (_nameExtension.isEmpty && structured.nameExtension.isNotEmpty) {
+        _nameExtension = structured.nameExtension;
       }
       if (email.isNotEmpty) {
         _emailController.text = email;
@@ -162,8 +197,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
             ? digitsContact.substring(0, 11)
             : digitsContact;
       }
-      if (_addressController.text.isEmpty && address.isNotEmpty) {
-        _addressController.text = address;
+      if (_selectedZoneName == null && splitAddr.zoneName != null) {
+        _selectedZoneName = splitAddr.zoneName;
+      }
+      if (_addressDetailController.text.isEmpty &&
+          splitAddr.streetDetail.isNotEmpty) {
+        _addressDetailController.text = splitAddr.streetDetail;
       }
       if (_trainingController.text.isEmpty && training.isNotEmpty) {
         _trainingController.text = training;
@@ -217,7 +256,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     setState(() {
       _googleIdToken = result.idToken;
-      if (gName.isNotEmpty) _nameController.text = gName;
+      if (gName.isNotEmpty) {
+        final parsed = StructuredName.fromFullName(gName);
+        _firstNameController.text = parsed.firstName;
+        _middleNameController.text = parsed.middleName;
+        _lastNameController.text = parsed.lastName;
+        _nameExtension = parsed.nameExtension;
+      }
       if (gEmail.isNotEmpty) {
         _emailController.text = gEmail;
         _lastVerifiedAvailableEmail = gEmail.toLowerCase();
@@ -287,13 +332,83 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
   }
 
+  Future<void> _loadZones() async {
+    final loaded = await _zonesRepository.fetchZones();
+    if (!mounted) return;
+    setState(() {
+      _zones = loaded;
+      _loadingZones = false;
+      if (_selectedZoneName != null &&
+          !_zones.any((z) => z.name == _selectedZoneName)) {
+        _selectedZoneName = null;
+      }
+    });
+  }
+
+  Future<void> _pickSelfie() async {
+    if (_pickingSelfie) return;
+    setState(() {
+      _pickingSelfie = true;
+      _selfieError = null;
+    });
+
+    try {
+      final picked = await _imagePicker.pickImage(
+        source: ImageSource.camera,
+        preferredCameraDevice: CameraDevice.front,
+        maxWidth: _idMaxDimension,
+        maxHeight: _idMaxDimension,
+        imageQuality: _idImageQuality,
+      );
+
+      if (picked == null) {
+        if (mounted) setState(() => _pickingSelfie = false);
+        return;
+      }
+
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+
+      if (bytes.lengthInBytes > 5 * 1024 * 1024) {
+        setState(() {
+          _pickingSelfie = false;
+          _selfieError = 'Selfie photo exceeds the 5 MB limit. Please retake.';
+        });
+        return;
+      }
+
+      final lowerName = picked.name.toLowerCase();
+      final mime = lowerName.endsWith('.png') ? 'image/png' : 'image/jpeg';
+
+      setState(() {
+        _selfieImageBytes = bytes;
+        _selfieFileName = picked.name.isNotEmpty ? picked.name : 'selfie.jpg';
+        _selfieMimeType = mime;
+        _selfieError = null;
+        _pickingSelfie = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _pickingSelfie = false;
+        _selfieError =
+            'Unable to open front camera. Please check camera permission and try again.';
+      });
+    }
+  }
+
   bool _validateCurrentStep() {
     final fieldsValid = _formKey.currentState?.validate() ?? true;
 
     return switch (_currentStep) {
       0 => widget.isResubmit ? fieldsValid : (fieldsValid && _privacyConsent),
-      1 => widget.isResubmit ? true : _idImageBytes != null,
-      2 => fieldsValid && _birthDate != null && _livesInBarangay,
+      1 => widget.isResubmit
+          ? true
+          : (_idImageBytes != null && _selfieImageBytes != null),
+      2 => fieldsValid &&
+          _selectedZoneName != null &&
+          _birthDate != null &&
+          _livesInBarangay,
       3 => _availability != null,
       _ => false,
     };
@@ -678,12 +793,28 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (!_validateCurrentStep()) return;
 
     final controller = context.read<AuthController>();
+    final composedName = StructuredName.compose(
+      firstName: _firstNameController.text,
+      middleName: _middleNameController.text,
+      lastName: _lastNameController.text,
+      nameExtension: _nameExtension,
+    );
+    final composedAddress = ZonesRepository.composeAddress(
+      zoneName: _selectedZoneName ?? '',
+      streetDetail: _addressDetailController.text,
+    );
 
     if (widget.isResubmit) {
       final ok = await controller.resubmitRegistration({
-        'name': _nameController.text.trim(),
+        'name': composedName,
+        'first_name': _firstNameController.text.trim(),
+        'last_name': _lastNameController.text.trim(),
+        if (_middleNameController.text.trim().isNotEmpty)
+          'middle_name': _middleNameController.text.trim(),
+        if (_nameExtension.trim().isNotEmpty)
+          'name_extension': _nameExtension.trim(),
         'contact_number': _contactController.text.trim(),
-        'address_area': _addressController.text.trim(),
+        'address_area': composedAddress,
         'birthdate': _formatApiDate(_birthDate!),
         'is_resident': _livesInBarangay,
         'availability': 'available',
@@ -694,6 +825,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
           'valid_id_bytes': _idImageBytes!,
           'valid_id_filename': _idFileName ??
               (_idMimeType == 'image/png' ? 'valid_id.png' : 'valid_id.jpg'),
+        },
+        if (_selfieImageBytes != null) ...{
+          'selfie_bytes': _selfieImageBytes!,
+          'selfie_filename': _selfieFileName ??
+              (_selfieMimeType == 'image/png' ? 'selfie.png' : 'selfie.jpg'),
         },
       });
 
@@ -737,12 +873,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
 
     await controller.register({
-      'name': _nameController.text.trim(),
+      'name': composedName,
+      'first_name': _firstNameController.text.trim(),
+      'last_name': _lastNameController.text.trim(),
+      if (_middleNameController.text.trim().isNotEmpty)
+        'middle_name': _middleNameController.text.trim(),
+      if (_nameExtension.trim().isNotEmpty)
+        'name_extension': _nameExtension.trim(),
       'email': _emailController.text.trim(),
       'password': _passwordController.text,
       'password_confirmation': _confirmPasswordController.text,
       'contact_number': _contactController.text.trim(),
-      'address_area': _addressController.text.trim(),
+      'address_area': composedAddress,
       'birthdate': _formatApiDate(_birthDate!),
       'is_resident': _livesInBarangay,
       'availability': 'available',
@@ -757,6 +899,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
         'valid_id_bytes': _idImageBytes!,
         'valid_id_filename': _idFileName ??
             (_idMimeType == 'image/png' ? 'valid_id.png' : 'valid_id.jpg'),
+      },
+      if (_selfieImageBytes != null) ...{
+        'selfie_bytes': _selfieImageBytes!,
+        'selfie_filename': _selfieFileName ??
+            (_selfieMimeType == 'image/png' ? 'selfie.png' : 'selfie.jpg'),
       },
     });
 
@@ -804,12 +951,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
   void dispose() {
     _emailFocusNode.removeListener(_onEmailFocusChanged);
     _emailFocusNode.dispose();
-    _nameController.dispose();
+    _lastNameController.dispose();
+    _firstNameController.dispose();
+    _middleNameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     _contactController.dispose();
-    _addressController.dispose();
+    _addressDetailController.dispose();
     _trainingController.dispose();
     super.dispose();
   }
@@ -1090,12 +1239,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 const SizedBox(height: 14),
               ],
             ],
-            _fieldLabel('Full name'),
+            _fieldLabel('Last name'),
             const SizedBox(height: 6),
             TextFormField(
-              controller: _nameController,
+              controller: _lastNameController,
               keyboardType: TextInputType.name,
               textCapitalization: TextCapitalization.words,
+              maxLength: 80,
               inputFormatters: [
                 FilteringTextInputFormatter.allow(
                   RegExp(r'[A-Za-zÀ-ÖØ-öø-ÿÑñ ]'),
@@ -1103,22 +1253,118 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 const NameCapitalizationFormatter(),
               ],
               decoration: _inputDecoration(
-                hint: 'Enter your full name',
+                hint: 'e.g. Dela Cruz',
                 icon: Icons.person_outline_rounded,
-              ),
+              ).copyWith(counterText: ''),
               validator: (value) {
                 final trimmed = value?.trim() ?? '';
                 if (trimmed.isEmpty) {
-                  return 'Full name is required.';
+                  return 'Last name is required.';
                 }
                 if (trimmed.length < 2) {
-                  return 'Please enter a valid name.';
+                  return 'Please enter a valid last name.';
+                }
+                if (!RegExp(r'^[A-Za-zÀ-ÖØ-öø-ÿÑñ ]+$').hasMatch(trimmed)) {
+                  return 'Last name must contain letters only.';
                 }
                 if (!RegExp(r'^[A-Za-zÀ-ÖØ-öø-ÿÑñ ]+$').hasMatch(trimmed)) {
                   return 'Full name must contain letters only.';
                 }
                 return null;
               },
+            ),
+            const SizedBox(height: 12),
+
+            _fieldLabel('First name'),
+            const SizedBox(height: 6),
+            TextFormField(
+              controller: _firstNameController,
+              keyboardType: TextInputType.name,
+              textCapitalization: TextCapitalization.words,
+              maxLength: 80,
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(
+                  RegExp(r'[A-Za-zÀ-ÖØ-öø-ÿÑñ ]'),
+                ),
+                const NameCapitalizationFormatter(),
+              ],
+              decoration: _inputDecoration(
+                hint: 'e.g. Juan',
+                icon: Icons.badge_outlined,
+              ).copyWith(counterText: ''),
+              validator: (value) {
+                final trimmed = value?.trim() ?? '';
+                if (trimmed.isEmpty) {
+                  return 'First name is required.';
+                }
+                if (trimmed.length < 2) {
+                  return 'Please enter a valid first name.';
+                }
+                if (!RegExp(r'^[A-Za-zÀ-ÖØ-öø-ÿÑñ ]+$').hasMatch(trimmed)) {
+                  return 'First name must contain letters only.';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 12),
+
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _fieldLabel('Middle name (optional)'),
+                      const SizedBox(height: 6),
+                      TextFormField(
+                        controller: _middleNameController,
+                        keyboardType: TextInputType.name,
+                        textCapitalization: TextCapitalization.words,
+                        maxLength: 80,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(
+                            RegExp(r'[A-Za-zÀ-ÖØ-öø-ÿÑñ ]'),
+                          ),
+                          const NameCapitalizationFormatter(),
+                        ],
+                        decoration: _inputDecoration(
+                          hint: 'Optional',
+                        ).copyWith(counterText: ''),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 2,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _fieldLabel('Ext. (optional)'),
+                      const SizedBox(height: 6),
+                      DropdownButtonFormField<String>(
+                        initialValue:
+                            StructuredName.extensions.contains(_nameExtension)
+                                ? _nameExtension
+                                : '',
+                        decoration: _inputDecoration(hint: 'None'),
+                        items: StructuredName.extensions
+                            .map(
+                              (ext) => DropdownMenuItem(
+                                value: ext,
+                                child: Text(ext.isEmpty ? 'None' : ext),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (value) =>
+                            setState(() => _nameExtension = value ?? ''),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 14),
 
@@ -1437,6 +1683,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
         const SizedBox(height: 14),
 
+        // Live front-camera Selfie section
+        _buildSelfieSection(),
+        const SizedBox(height: 14),
+
         // Accepted IDs card
         Container(
           padding: const EdgeInsets.all(15),
@@ -1489,11 +1739,177 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
         _buildPrimaryButton(
           label: 'Continue',
-          onPressed: ((!hasId && !widget.isResubmit) || authController.loading)
+          onPressed: (((!hasId || _selfieImageBytes == null) &&
+                      !widget.isResubmit) ||
+                  authController.loading)
               ? null
               : _continueStep,
         ),
       ],
+    );
+  }
+
+  Widget _buildSelfieSection() {
+    final hasSelfie = _selfieImageBytes != null;
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: (_showStepErrors && !hasSelfie && !widget.isResubmit) ||
+                  _selfieError != null
+              ? AppColors.error
+              : AppColors.border,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: AppColors.softBlueBg,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  Icons.face_retouching_natural_rounded,
+                  size: 20,
+                  color: AppColors.softBlueFg,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.isResubmit
+                          ? 'Live selfie (optional if already on file)'
+                          : 'Live front-camera selfie',
+                      style: TextStyle(
+                        color: AppColors.darkHeading,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      'Admins compare your selfie side-by-side with your Valid ID.',
+                      style: TextStyle(
+                        color: AppColors.secondaryText,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (hasSelfie) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Image.memory(
+                _selfieImageBytes!,
+                height: 180,
+                width: double.infinity,
+                fit: BoxFit.cover,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.softBlueFg,
+                      side: BorderSide(color: AppColors.softBlueBorder),
+                      minimumSize: const Size(44, 44),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    onPressed: _pickingSelfie ? null : _pickSelfie,
+                    icon: const Icon(Icons.camera_front_rounded, size: 18),
+                    label: const Text(
+                      'Retake selfie',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton(
+                  tooltip: 'Remove selfie',
+                  constraints: const BoxConstraints(
+                    minWidth: 44,
+                    minHeight: 44,
+                  ),
+                  onPressed: () => setState(() {
+                    _selfieImageBytes = null;
+                    _selfieFileName = null;
+                    _selfieMimeType = null;
+                  }),
+                  icon: Icon(
+                    Icons.delete_outline_rounded,
+                    color: AppColors.softRedText,
+                  ),
+                ),
+              ],
+            ),
+          ] else ...[
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                backgroundColor: AppColors.softBlueBg,
+                foregroundColor: AppColors.softBlueFg,
+                side: BorderSide(color: AppColors.softBlueBorder),
+                minimumSize: const Size(double.infinity, 46),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              onPressed: _pickingSelfie ? null : _pickSelfie,
+              icon: _pickingSelfie
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.camera_front_rounded, size: 19),
+              label: Text(
+                _pickingSelfie ? 'Opening camera...' : 'Take live selfie',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+          if (_selfieError != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              _selfieError!,
+              style: TextStyle(
+                color: AppColors.softRedText,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ] else if (_showStepErrors && !hasSelfie && !widget.isResubmit) ...[
+            const SizedBox(height: 8),
+            Text(
+              'A live selfie is required for identity verification.',
+              style: TextStyle(
+                color: AppColors.softRedText,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 
@@ -1787,19 +2203,47 @@ class _RegisterScreenState extends State<RegisterScreen> {
             ),
             const SizedBox(height: 14),
 
-            _fieldLabel('Barangay Santolan address / zone'),
+            _fieldLabel('Barangay Santolan zone / sitio'),
             const SizedBox(height: 6),
-            TextFormField(
-              controller: _addressController,
+            DropdownButtonFormField<String>(
+              initialValue: _zones.any((z) => z.name == _selectedZoneName)
+                  ? _selectedZoneName
+                  : null,
+              isExpanded: true,
               decoration: _inputDecoration(
-                hint: 'e.g. Zone 2, Tawiran St., Santolan',
+                hint: _loadingZones
+                    ? 'Loading Barangay Santolan zones...'
+                    : 'Select your zone / sitio',
               ),
+              items: _zones
+                  .map(
+                    (zone) => DropdownMenuItem<String>(
+                      value: zone.name,
+                      child: Text(
+                        zone.name,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (value) => setState(() => _selectedZoneName = value),
               validator: (value) {
                 if (value == null || value.trim().isEmpty) {
-                  return 'Address is required.';
+                  return 'Please select your Barangay Santolan zone.';
                 }
                 return null;
               },
+            ),
+            const SizedBox(height: 12),
+
+            _fieldLabel('Street / house number (optional)'),
+            const SizedBox(height: 6),
+            TextFormField(
+              controller: _addressDetailController,
+              maxLength: 120,
+              decoration: _inputDecoration(
+                hint: 'e.g. Blk 4 Lot 12, Sgt. de Leon St.',
+              ).copyWith(counterText: ''),
             ),
             const SizedBox(height: 14),
 

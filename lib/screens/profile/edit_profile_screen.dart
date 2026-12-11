@@ -6,8 +6,10 @@ import 'package:provider/provider.dart';
 
 import '../../data/auth_controller.dart';
 import '../../data/skills_repository.dart';
+import '../../data/zones_repository.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/name_capitalization_formatter.dart';
+import '../../utils/structured_name.dart';
 import '../../widgets/skeleton_loader.dart';
 import '../../widgets/unsaved_changes_dialog.dart';
 
@@ -80,17 +82,29 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   final _formKey = GlobalKey<FormState>();
 
-  late final TextEditingController _nameController;
+  late final TextEditingController _lastNameController;
+  late final TextEditingController _firstNameController;
+  late final TextEditingController _middleNameController;
+  String _nameExtension = '';
   late final TextEditingController _emailController;
   late final TextEditingController _contactController;
-  late final TextEditingController _addressController;
+  late final TextEditingController _addressDetailController;
   late final TextEditingController _trainingController;
   late final SkillsRepository _skillsRepository;
+  final ZonesRepository _zonesRepository = ZonesRepository();
+
+  List<SantolanZone> _zones = ZonesRepository.fallbackZones;
+  String? _selectedZoneName;
+  bool _loadingZones = true;
 
   String _availability = 'available';
-  late final String _initialName;
+  late final String _initialLastName;
+  late final String _initialFirstName;
+  late final String _initialMiddleName;
+  late final String _initialExtension;
   late final String _initialContact;
-  late final String _initialAddress;
+  late final String? _initialZoneName;
+  late final String _initialAddressDetail;
   late final String _initialTraining;
   late final String _initialAvailability;
   final Set<int> _initialSkills = {};
@@ -101,9 +115,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   String? _skillsError;
 
   bool get _hasUnsavedChanges {
-    if (_nameController.text.trim() != _initialName) return true;
+    if (_lastNameController.text.trim() != _initialLastName) return true;
+    if (_firstNameController.text.trim() != _initialFirstName) return true;
+    if (_middleNameController.text.trim() != _initialMiddleName) return true;
+    if (_nameExtension != _initialExtension) return true;
     if (_contactController.text.trim() != _initialContact) return true;
-    if (_addressController.text.trim() != _initialAddress) return true;
+    if (_selectedZoneName != _initialZoneName) return true;
+    if (_addressDetailController.text.trim() != _initialAddressDetail) {
+      return true;
+    }
     if (_trainingController.text.trim() != _initialTraining) return true;
     if (_availability != _initialAvailability) return true;
     if (_selectedSkills.length != _initialSkills.length ||
@@ -131,9 +151,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _skillsRepository = widget.skillsRepository ?? SkillsRepository();
     final user = context.read<AuthController>().user ?? {};
 
-    _nameController = TextEditingController(
-      text: user['name']?.toString() ?? '',
-    );
+    final structured = StructuredName.fromUser(user);
+    _lastNameController = TextEditingController(text: structured.lastName);
+    _firstNameController = TextEditingController(text: structured.firstName);
+    _middleNameController = TextEditingController(text: structured.middleName);
+    _nameExtension = structured.nameExtension;
+
     _emailController = TextEditingController(
       text: user['email']?.toString() ?? '',
     );
@@ -148,8 +171,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           ? normalizedContact.substring(0, 11)
           : normalizedContact,
     );
-    _addressController = TextEditingController(
-      text: (user['address_area'] ?? user['address'])?.toString() ?? '',
+    final rawAddress =
+        (user['address_area'] ?? user['address'])?.toString() ?? '';
+    final splitAddr = ZonesRepository.splitAddress(rawAddress, _zones);
+    _selectedZoneName = splitAddr.zoneName;
+    _addressDetailController = TextEditingController(
+      text: splitAddr.streetDetail,
     );
     _trainingController = TextEditingController(
       text: user['training']?.toString() ?? '',
@@ -173,14 +200,32 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       }
     }
 
-    _initialName = _nameController.text.trim();
+    _initialLastName = _lastNameController.text.trim();
+    _initialFirstName = _firstNameController.text.trim();
+    _initialMiddleName = _middleNameController.text.trim();
+    _initialExtension = _nameExtension;
     _initialContact = _contactController.text.trim();
-    _initialAddress = _addressController.text.trim();
+    _initialZoneName = _selectedZoneName;
+    _initialAddressDetail = _addressDetailController.text.trim();
     _initialTraining = _trainingController.text.trim();
     _initialAvailability = _availability;
     _initialSkills.addAll(_selectedSkills);
 
     _loadSkills();
+    _loadZones();
+  }
+
+  Future<void> _loadZones() async {
+    final loaded = await _zonesRepository.fetchZones();
+    if (!mounted) return;
+    setState(() {
+      _zones = loaded;
+      _loadingZones = false;
+      if (_selectedZoneName != null &&
+          !_zones.any((z) => z.name == _selectedZoneName)) {
+        _selectedZoneName = null;
+      }
+    });
   }
 
   Future<void> _loadSkills() async {
@@ -210,11 +255,28 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     if (!_formKey.currentState!.validate()) return;
 
     final controller = context.read<AuthController>();
+    final composedName = StructuredName.compose(
+      firstName: _firstNameController.text,
+      middleName: _middleNameController.text,
+      lastName: _lastNameController.text,
+      nameExtension: _nameExtension,
+    );
+    final composedAddress = ZonesRepository.composeAddress(
+      zoneName: _selectedZoneName ?? '',
+      streetDetail: _addressDetailController.text,
+    );
 
     await controller.updateProfile({
-      'name': _nameController.text.trim(),
+      'name': composedName,
+      'first_name': _firstNameController.text.trim(),
+      'last_name': _lastNameController.text.trim(),
+      'middle_name': _middleNameController.text.trim().isEmpty
+          ? null
+          : _middleNameController.text.trim(),
+      'name_extension':
+          _nameExtension.trim().isEmpty ? null : _nameExtension.trim(),
       'contact_number': _contactController.text.trim(),
-      'address_area': _addressController.text.trim(),
+      'address_area': composedAddress,
       'training': _trainingController.text.trim(),
       'availability': _availability,
       if (_skillsLoaded) 'skills': _selectedSkills.toList(),
@@ -238,10 +300,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   @override
   void dispose() {
-    _nameController.dispose();
+    _lastNameController.dispose();
+    _firstNameController.dispose();
+    _middleNameController.dispose();
     _emailController.dispose();
     _contactController.dispose();
-    _addressController.dispose();
+    _addressDetailController.dispose();
     _trainingController.dispose();
     super.dispose();
   }
@@ -325,23 +389,58 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             ),
                             const SizedBox(height: 20),
 
-                            _fieldLabel('Full name'),
+                            _fieldLabel('Last name'),
                             const SizedBox(height: 6),
                             TextFormField(
-                              controller: _nameController,
+                              controller: _lastNameController,
                               keyboardType: TextInputType.name,
                               textCapitalization: TextCapitalization.words,
+                              maxLength: 80,
                               inputFormatters: [
                                 FilteringTextInputFormatter.allow(
                                   RegExp(r'[A-Za-zÀ-ÖØ-öø-ÿÑñ ]'),
                                 ),
                                 const NameCapitalizationFormatter(),
                               ],
-                              decoration: _inputDecoration('Enter your full name'),
+                              decoration: _inputDecoration('e.g. Dela Cruz')
+                                  .copyWith(counterText: ''),
                               validator: (value) {
                                 final trimmed = value?.trim() ?? '';
                                 if (trimmed.isEmpty) {
-                                  return 'Name is required.';
+                                  return 'Last name is required.';
+                                }
+                                if (!RegExp(r'^[A-Za-zÀ-ÖØ-öø-ÿÑñ ]+$')
+                                    .hasMatch(trimmed)) {
+                                  return 'Last name must contain letters only.';
+                                }
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 12),
+
+                            _fieldLabel('First name'),
+                            const SizedBox(height: 6),
+                            TextFormField(
+                              controller: _firstNameController,
+                              keyboardType: TextInputType.name,
+                              textCapitalization: TextCapitalization.words,
+                              maxLength: 80,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.allow(
+                                  RegExp(r'[A-Za-zÀ-ÖØ-öø-ÿÑñ ]'),
+                                ),
+                                const NameCapitalizationFormatter(),
+                              ],
+                              decoration: _inputDecoration('e.g. Juan')
+                                  .copyWith(counterText: ''),
+                              validator: (value) {
+                                final trimmed = value?.trim() ?? '';
+                                if (trimmed.isEmpty) {
+                                  return 'First name is required.';
+                                }
+                                if (!RegExp(r'^[A-Za-zÀ-ÖØ-öø-ÿÑñ ]+$')
+                                    .hasMatch(trimmed)) {
+                                  return 'First name must contain letters only.';
                                 }
                                 if (!RegExp(r'^[A-Za-zÀ-ÖØ-öø-ÿÑñ ]+$')
                                     .hasMatch(trimmed)) {
@@ -349,6 +448,71 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                 }
                                 return null;
                               },
+                            ),
+                            const SizedBox(height: 12),
+
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  flex: 3,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      _fieldLabel('Middle name (optional)'),
+                                      const SizedBox(height: 6),
+                                      TextFormField(
+                                        controller: _middleNameController,
+                                        keyboardType: TextInputType.name,
+                                        textCapitalization:
+                                            TextCapitalization.words,
+                                        maxLength: 80,
+                                        inputFormatters: [
+                                          FilteringTextInputFormatter.allow(
+                                            RegExp(r'[A-Za-zÀ-ÖØ-öø-ÿÑñ ]'),
+                                          ),
+                                          const NameCapitalizationFormatter(),
+                                        ],
+                                        decoration: _inputDecoration('Optional')
+                                            .copyWith(counterText: ''),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  flex: 2,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      _fieldLabel('Ext. (optional)'),
+                                      const SizedBox(height: 6),
+                                      DropdownButtonFormField<String>(
+                                        initialValue: StructuredName.extensions
+                                                .contains(_nameExtension)
+                                            ? _nameExtension
+                                            : '',
+                                        decoration: _inputDecoration('None'),
+                                        items: StructuredName.extensions
+                                            .map(
+                                              (ext) => DropdownMenuItem(
+                                                value: ext,
+                                                child: Text(
+                                                  ext.isEmpty ? 'None' : ext,
+                                                ),
+                                              ),
+                                            )
+                                            .toList(),
+                                        onChanged: (value) => setState(
+                                          () => _nameExtension = value ?? '',
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ),
                             const SizedBox(height: 14),
 
@@ -390,20 +554,49 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             ),
                             const SizedBox(height: 14),
 
-                            _fieldLabel('Home address'),
+                            _fieldLabel('Barangay Santolan zone / sitio'),
                             const SizedBox(height: 6),
-                            TextFormField(
-                              controller: _addressController,
-                              maxLength: 200,
+                            DropdownButtonFormField<String>(
+                              initialValue: _zones
+                                      .any((z) => z.name == _selectedZoneName)
+                                  ? _selectedZoneName
+                                  : null,
+                              isExpanded: true,
                               decoration: _inputDecoration(
-                                'e.g. F. Mariano Ave., Barangay Santolan',
+                                _loadingZones
+                                    ? 'Loading Barangay Santolan zones...'
+                                    : 'Select your zone / sitio',
                               ),
+                              items: _zones
+                                  .map(
+                                    (zone) => DropdownMenuItem<String>(
+                                      value: zone.name,
+                                      child: Text(
+                                        zone.name,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: (value) =>
+                                  setState(() => _selectedZoneName = value),
                               validator: (value) {
                                 if (value == null || value.trim().isEmpty) {
-                                  return 'Address is required.';
+                                  return 'Please select your Barangay Santolan zone.';
                                 }
                                 return null;
                               },
+                            ),
+                            const SizedBox(height: 12),
+
+                            _fieldLabel('Street / house number (optional)'),
+                            const SizedBox(height: 6),
+                            TextFormField(
+                              controller: _addressDetailController,
+                              maxLength: 120,
+                              decoration: _inputDecoration(
+                                'e.g. Blk 4 Lot 12, Sgt. de Leon St.',
+                              ),
                             ),
                             const SizedBox(height: 10),
 

@@ -79,4 +79,22 @@ class ApiOperationsRepository implements OperationsRepository {
         .map((item) => Map<String, dynamic>.from(item))
         .toList();
   }
+
+  /// Fetches TOPSIS-ranked recommended operations (`GET /api/operations/recommended`)
+  /// with `match_percent`, `skill_gap_warning`, and `distance_km`.
+  Future<List<Map<String, dynamic>>> recommended({int limit = 15}) async {
+    final response = await _apiClient.get(
+      'operations/recommended?limit=$limit',
+    );
+    final data = response['data'];
+
+    if (data is! List) {
+      return [];
+    }
+
+    return data
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList();
+  }
 }
