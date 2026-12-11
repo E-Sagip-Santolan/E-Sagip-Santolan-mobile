@@ -75,6 +75,8 @@ class ApiAuthRepository implements AuthRepository {
     data.forEach((key, value) {
       if (key == 'valid_id_bytes' ||
           key == 'valid_id_filename' ||
+          key == 'selfie_bytes' ||
+          key == 'selfie_filename' ||
           value == null) {
         return;
       }
@@ -96,24 +98,46 @@ class ApiAuthRepository implements AuthRepository {
     Map<String, dynamic> data,
   ) async {
     final validIdBytes = data['valid_id_bytes'];
+    final selfieBytes = data['selfie_bytes'];
+    final hasValidId = validIdBytes is Uint8List && validIdBytes.isNotEmpty;
+    final hasSelfie = selfieBytes is Uint8List && selfieBytes.isNotEmpty;
 
-    if (validIdBytes is Uint8List && validIdBytes.isNotEmpty) {
+    if (hasValidId || hasSelfie) {
       final fields = _buildMultipartFields(data);
-      final fileName =
-          data['valid_id_filename']?.toString().trim().isNotEmpty == true
-              ? data['valid_id_filename'].toString().trim()
-              : 'valid_id.jpg';
+      final files = <http.MultipartFile>[];
 
-      final response = await _apiClient.postMultipart(
-        'register',
-        fields: fields,
-        files: [
+      if (hasValidId) {
+        final fileName =
+            data['valid_id_filename']?.toString().trim().isNotEmpty == true
+                ? data['valid_id_filename'].toString().trim()
+                : 'valid_id.jpg';
+        files.add(
           http.MultipartFile.fromBytes(
             'valid_id',
             validIdBytes,
             filename: fileName,
           ),
-        ],
+        );
+      }
+
+      if (hasSelfie) {
+        final selfieName =
+            data['selfie_filename']?.toString().trim().isNotEmpty == true
+                ? data['selfie_filename'].toString().trim()
+                : 'selfie.jpg';
+        files.add(
+          http.MultipartFile.fromBytes(
+            'selfie',
+            selfieBytes,
+            filename: selfieName,
+          ),
+        );
+      }
+
+      final response = await _apiClient.postMultipart(
+        'register',
+        fields: fields,
+        files: files,
         requiresAuth: false,
       );
 
@@ -277,6 +301,7 @@ class ApiAuthRepository implements AuthRepository {
     Map<String, dynamic> data,
   ) async {
     final validIdBytes = data['valid_id_bytes'];
+    final selfieBytes = data['selfie_bytes'];
     final fields = _buildMultipartFields(data);
     final files = <http.MultipartFile>[];
 
@@ -290,6 +315,20 @@ class ApiAuthRepository implements AuthRepository {
           'valid_id',
           validIdBytes,
           filename: fileName,
+        ),
+      );
+    }
+
+    if (selfieBytes is Uint8List && selfieBytes.isNotEmpty) {
+      final selfieName =
+          data['selfie_filename']?.toString().trim().isNotEmpty == true
+              ? data['selfie_filename'].toString().trim()
+              : 'selfie.jpg';
+      files.add(
+        http.MultipartFile.fromBytes(
+          'selfie',
+          selfieBytes,
+          filename: selfieName,
         ),
       );
     }

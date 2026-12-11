@@ -18,6 +18,7 @@ import '../auth/change_password_screen.dart';
 import '../auth/logout_all_devices_screen.dart';
 import '../auth/privacy_consent_screen.dart';
 import '../auth/verify_email_screen.dart';
+import 'digital_id_screen.dart';
 import 'edit_profile_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -1416,6 +1417,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                     child: Column(
                       children: [
+                        _menuTile(
+                          icon: Icons.badge_outlined,
+                          label: 'Digital Volunteer ID & Certificates',
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const DigitalIdScreen(),
+                              ),
+                            );
+                          },
+                        ),
+                        Divider(
+                          height: 1,
+                          indent: 16,
+                          endIndent: 16,
+                          color: AppColors.border,
+                        ),
                         _menuTile(
                           icon: Icons.history_rounded,
                           label: 'Participation history',

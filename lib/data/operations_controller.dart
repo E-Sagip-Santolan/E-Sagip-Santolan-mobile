@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'api_exception.dart';
+import 'api_operations_repository.dart';
 import 'local_cache.dart';
 import 'operations_repository.dart';
 
@@ -16,6 +17,8 @@ class OperationsController extends ChangeNotifier {
   }) : _cache = cache ?? LocalCache();
 
   List<Map<String, dynamic>> operations = [];
+  List<Map<String, dynamic>> recommendedOperations = [];
+  Map<int, Map<String, dynamic>> _recommendedById = {};
   List<Map<String, dynamic>> myTasks = [];
   Map<String, dynamic>? selectedOperation;
 
@@ -80,6 +83,26 @@ class OperationsController extends ChangeNotifier {
         .whereType<Map>()
         .map((item) => Map<String, dynamic>.from(item))
         .toList();
+  }
+
+  Map<String, dynamic>? matchMetaFor(int? operationId) {
+    if (operationId == null) return null;
+    return _recommendedById[operationId];
+  }
+
+  Future<void> loadRecommended() async {
+    if (_repository is! ApiOperationsRepository) return;
+    try {
+      final list = await _repository.recommended();
+      recommendedOperations = list;
+      _recommendedById = {
+        for (final item in list)
+          if (item['id'] is int) item['id'] as int: item,
+      };
+      notifyListeners();
+    } catch (_) {
+      // Non-fatal: keep normal operations feed usable if offline or unavailable
+    }
   }
 
   Future<void> loadOperations() async {

@@ -22,6 +22,7 @@ class _OperationsScreenState extends State<OperationsScreen> {
   final _searchController = TextEditingController();
   String _selectedCategory = 'All';
   String _selectedStatus = 'All';
+  bool _recommendedOnly = false;
 
   static const _statusOptions = <({
     String value,
@@ -215,7 +216,9 @@ class _OperationsScreenState extends State<OperationsScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      context.read<OperationsController>().loadOperations();
+      final ops = context.read<OperationsController>();
+      ops.loadOperations();
+      ops.loadRecommended();
     });
   }
 
@@ -243,8 +246,9 @@ class _OperationsScreenState extends State<OperationsScreen> {
   }
 
   List<Map<String, dynamic>> _filterOperations(
-    List<Map<String, dynamic>> operations,
-  ) {
+    List<Map<String, dynamic>> operations, {
+    bool preserveOrder = false,
+  }) {
     final query = _searchController.text.trim().toLowerCase();
 
     final list = operations.where((op) {
@@ -283,8 +287,10 @@ class _OperationsScreenState extends State<OperationsScreen> {
       return true;
     }).toList();
 
-    // Always display in order: Open -> Joined -> Ongoing -> Full
-    list.sort((a, b) => _statusRank(a).compareTo(_statusRank(b)));
+    // Always display in order: Open -> Joined -> Ongoing -> Full (unless TOPSIS ranked)
+    if (!preserveOrder) {
+      list.sort((a, b) => _statusRank(a).compareTo(_statusRank(b)));
+    }
     return list;
   }
 
@@ -296,14 +302,38 @@ class _OperationsScreenState extends State<OperationsScreen> {
       body: SafeArea(
         child: Consumer<OperationsController>(
           builder: (context, controller, child) {
-            final categories = _extractCategories(controller.operations);
+            final baseList = _recommendedOnly &&
+                    controller.recommendedOperations.isNotEmpty
+                ? controller.recommendedOperations
+                : controller.operations.map((op) {
+                    final id = op['id'] is int ? op['id'] as int : null;
+                    final rec = controller.matchMetaFor(id);
+                    if (rec == null) return op;
+                    return {
+                      ...op,
+                      if (rec['match_percent'] != null)
+                        'match_percent': rec['match_percent'],
+                      if (rec['skill_gap_warning'] != null)
+                        'skill_gap_warning': rec['skill_gap_warning'],
+                      if (rec['distance_km'] != null)
+                        'distance_km': rec['distance_km'],
+                    };
+                  }).toList();
+            final categories = _extractCategories(baseList);
             if (!categories.contains(_selectedCategory)) {
               _selectedCategory = 'All';
             }
-            final filtered = _filterOperations(controller.operations);
+            final filtered = _recommendedOnly
+                ? _filterOperations(baseList, preserveOrder: true)
+                : _filterOperations(baseList);
 
             return RefreshIndicator(
-              onRefresh: controller.loadOperations,
+              onRefresh: () async {
+                await Future.wait([
+                  controller.loadOperations(),
+                  controller.loadRecommended(),
+                ]);
+              },
               child: CustomScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
@@ -459,11 +489,64 @@ class _OperationsScreenState extends State<OperationsScreen> {
                           ),
                           const SizedBox(height: 12),
 
-                          // Category chips
+                          // Category chips + TOPSIS "For You (% Match)" toggle
                           SingleChildScrollView(
                             scrollDirection: Axis.horizontal,
                             child: Row(
-                              children: categories.map((category) {
+                              children: [
+                                if (controller.recommendedOperations.isNotEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.only(right: 8),
+                                    child: GestureDetector(
+                                      onTap: () => setState(
+                                        () => _recommendedOnly = !_recommendedOnly,
+                                      ),
+                                      child: AnimatedContainer(
+                                        duration:
+                                            const Duration(milliseconds: 160),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 14,
+                                          vertical: 8,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: _recommendedOnly
+                                              ? _primaryBlue
+                                              : AppColors.softBlueBg,
+                                          borderRadius:
+                                              BorderRadius.circular(99),
+                                          border: Border.all(
+                                            color: _recommendedOnly
+                                                ? _primaryBlue
+                                                : AppColors.softBlueBorder,
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              Icons.auto_awesome_rounded,
+                                              size: 13,
+                                              color: _recommendedOnly
+                                                  ? Colors.white
+                                                  : AppColors.softBlueFg,
+                                            ),
+                                            const SizedBox(width: 5),
+                                            Text(
+                                              'For You (% Match)',
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
+                                                color: _recommendedOnly
+                                                    ? Colors.white
+                                                    : AppColors.softBlueFg,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ...categories.map((category) {
                                 final selected = _selectedCategory == category;
                                 return Padding(
                                   padding: const EdgeInsets.only(right: 8),
@@ -502,7 +585,8 @@ class _OperationsScreenState extends State<OperationsScreen> {
                                     ),
                                   ),
                                 );
-                              }).toList(),
+                              }),
+                              ],
                             ),
                           ),
                           const SizedBox(height: 14),

@@ -148,6 +148,18 @@ class AuthController extends ChangeNotifier {
   String? get error => _error;
   Map<String, List<String>> get fieldErrors => _fieldErrors;
   bool get isWakingServer => _isWakingServer;
+
+  List<String> get rejectionReasons {
+    final raw = _user?['rejection_reasons'];
+    if (raw is List) {
+      final list = raw
+          .map((e) => e?.toString().trim() ?? '')
+          .where((e) => e.isNotEmpty)
+          .toList();
+      if (list.isNotEmpty) return list;
+    }
+    return const [];
+  }
   bool get isLoggedIn => _user != null;
 
   String get accountStatus => _user?['status']?.toString() ?? '';

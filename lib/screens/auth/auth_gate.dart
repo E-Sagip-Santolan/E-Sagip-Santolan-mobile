@@ -140,6 +140,7 @@ class AuthGate extends StatelessWidget {
       case 'rejected':
         return RejectedScreen(
           reason: user['rejection_reason']?.toString(),
+          reasons: authController.rejectionReasons,
         );
       case 'approved':
         return const HomeShell();
