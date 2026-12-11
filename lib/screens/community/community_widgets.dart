@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/community_controller.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/notification_bell_button.dart';
 import '../../widgets/skeleton_loader.dart';
 
 /// Optional override used in widget tests to capture launched `tel:` URIs.
@@ -210,6 +211,10 @@ class CommunityHeader extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
+              if (!showBack) ...[
+                const NotificationBellButton(),
+                const SizedBox(width: 8),
+              ],
               const Emergency911Button(),
             ],
           ),

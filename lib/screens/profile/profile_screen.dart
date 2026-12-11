@@ -11,6 +11,7 @@ import '../../data/operations_controller.dart';
 import '../../data/settings_controller.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/google_sign_in_button.dart';
+import '../../widgets/notification_bell_button.dart';
 import '../../widgets/skeleton_loader.dart';
 import '../attendance/attendance_screen.dart';
 import '../attendance/participation_history_screen.dart';
@@ -20,6 +21,7 @@ import '../auth/privacy_consent_screen.dart';
 import '../auth/verify_email_screen.dart';
 import 'digital_id_screen.dart';
 import 'edit_profile_screen.dart';
+import 'readiness_hub_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -737,6 +739,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                       ),
                       const SizedBox(width: 8),
+                      const NotificationBellButton(),
+                      const SizedBox(width: 8),
                       Tooltip(
                         message: isDark
                             ? 'Switch to Light Mode'
@@ -1425,6 +1429,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               context,
                               MaterialPageRoute(
                                 builder: (_) => const DigitalIdScreen(),
+                              ),
+                            );
+                          },
+                        ),
+                        Divider(
+                          height: 1,
+                          indent: 16,
+                          endIndent: 16,
+                          color: AppColors.border,
+                        ),
+                        _menuTile(
+                          icon: Icons.shield_outlined,
+                          label: 'Readiness, Go-Bag & Micro-Training',
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const ReadinessHubScreen(),
                               ),
                             );
                           },

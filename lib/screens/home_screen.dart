@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../data/attendance_controller.dart';
 import '../data/auth_controller.dart';
+import '../data/notifications_controller.dart';
 import '../data/operations_controller.dart';
 import '../data/volunteer_services_repository.dart';
 import '../theme/app_colors.dart';
@@ -10,6 +11,7 @@ import '../widgets/operation_card.dart';
 import '../widgets/skeleton_loader.dart';
 import 'attendance/attendance_screen.dart';
 import 'attendance/participation_history_screen.dart';
+import 'notifications/notifications_screen.dart';
 import 'operations/operation_detail_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -60,8 +62,25 @@ class _HomeScreenState extends State<HomeScreen> {
       if (attendanceController.records.isEmpty) {
         attendanceController.loadHistory();
       }
+      _readNotificationsController()?.loadNotifications(silent: true);
       _loadReadinessSummary();
     });
+  }
+
+  NotificationsController? _readNotificationsController() {
+    try {
+      return context.read<NotificationsController>();
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
+  NotificationsController? _watchNotificationsController() {
+    try {
+      return context.watch<NotificationsController>();
+    } on ProviderNotFoundException {
+      return null;
+    }
   }
 
   String _firstName(String fullName) {
@@ -89,10 +108,12 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _refresh() async {
     final controller = context.read<OperationsController>();
     final attendance = context.read<AttendanceController>();
+    final notifications = _readNotificationsController();
     await Future.wait([
       controller.loadOperations(),
       controller.loadMyTasks(),
       attendance.loadHistory(),
+      if (notifications != null) notifications.loadNotifications(silent: true),
       _loadReadinessSummary(),
     ]);
   }
@@ -103,6 +124,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final authController = context.watch<AuthController>();
     final opsController = context.watch<OperationsController>();
     final attendanceController = context.watch<AttendanceController>();
+    final notificationsController = _watchNotificationsController();
+    final unreadNotifications = notificationsController?.unreadCount ?? 0;
     final confirmedCount = attendanceController.records
         .where((r) => r['status'] == 'confirmed')
         .length;
@@ -123,7 +146,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child: ListView(
           padding: EdgeInsets.zero,
           children: [
-            _buildHeader(firstName, initials),
+            _buildHeader(firstName, initials, unreadNotifications),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 92),
               child: Column(
@@ -553,7 +576,11 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildHeader(String firstName, String initials) {
+  Widget _buildHeader(
+    String firstName,
+    String initials,
+    int unreadNotifications,
+  ) {
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
@@ -621,6 +648,78 @@ class _HomeScreenState extends State<HomeScreen> {
                           color: Colors.white,
                           fontSize: 17,
                           fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const Spacer(),
+                      Tooltip(
+                        message: unreadNotifications > 0
+                            ? '$unreadNotifications unread notifications'
+                            : 'Notifications',
+                        child: Material(
+                          color: Colors.white.withValues(alpha: 0.16),
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const NotificationsScreen(),
+                                ),
+                              );
+                            },
+                            child: SizedBox(
+                              width: 44,
+                              height: 44,
+                              child: Stack(
+                                clipBehavior: Clip.none,
+                                alignment: Alignment.center,
+                                children: [
+                                  const Icon(
+                                    Icons.notifications_outlined,
+                                    color: Colors.white,
+                                    size: 22,
+                                  ),
+                                  if (unreadNotifications > 0)
+                                    Positioned(
+                                      top: 6,
+                                      right: 6,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 5,
+                                          vertical: 1.5,
+                                        ),
+                                        constraints: const BoxConstraints(
+                                          minWidth: 16,
+                                          minHeight: 16,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFEF4444),
+                                          borderRadius:
+                                              BorderRadius.circular(99),
+                                          border: Border.all(
+                                            color: const Color(0xFF2563EB),
+                                            width: 1.5,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          unreadNotifications > 99
+                                              ? '99+'
+                                              : '$unreadNotifications',
+                                          textAlign: TextAlign.center,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 9.5,
+                                            fontWeight: FontWeight.w800,
+                                            height: 1.1,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ],
