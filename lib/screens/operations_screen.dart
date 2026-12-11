@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../data/operations_controller.dart';
 import '../theme/app_colors.dart';
+import '../widgets/notification_bell_button.dart';
 import '../widgets/operation_card.dart';
 import '../widgets/skeleton_loader.dart';
 
@@ -368,6 +369,8 @@ class _OperationsScreenState extends State<OperationsScreen> {
                               ],
                             ),
                           ),
+                          const SizedBox(width: 12),
+                          const NotificationBellButton(),
                         ],
                       ),
                     ),

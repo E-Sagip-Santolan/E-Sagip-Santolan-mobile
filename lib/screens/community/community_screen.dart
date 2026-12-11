@@ -5,9 +5,11 @@ import '../../data/community_controller.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/chatbot_fab.dart';
 import '../guide/guide_screen.dart';
+import 'community_map_screen.dart';
 import 'community_widgets.dart';
 import 'emergency_directory_screen.dart';
 import 'evacuation_centers_screen.dart';
+import 'field_reports_screen.dart';
 import 'preparedness_tips_screen.dart';
 
 class CommunityScreen extends StatefulWidget {
@@ -173,6 +175,20 @@ class _CommunityScreenState extends State<CommunityScreen> {
     );
   }
 
+  void _openMap() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const CommunityMapScreen()),
+    );
+  }
+
+  void _openFieldReports() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const FieldReportsScreen()),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     Theme.of(context);
@@ -273,6 +289,32 @@ class _CommunityScreenState extends State<CommunityScreen> {
                               title: 'Disaster Guide',
                               subtitle: 'AI assistant & checklists',
                               onTap: _openGuide,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _buildSectionCard(
+                              icon: Icons.map_outlined,
+                              iconBg: AppColors.softGreenBg,
+                              iconColor: AppColors.softGreenText,
+                              title: 'Live Santolan Map',
+                              subtitle: 'Ops, hazards & evac pins',
+                              onTap: _openMap,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _buildSectionCard(
+                              icon: Icons.report_problem_outlined,
+                              iconBg: AppColors.softOrangeBg,
+                              iconColor: AppColors.softOrangeText,
+                              title: 'Rehab Reporter',
+                              subtitle: 'Lingering hazards & upvotes',
+                              onTap: _openFieldReports,
                             ),
                           ),
                         ],

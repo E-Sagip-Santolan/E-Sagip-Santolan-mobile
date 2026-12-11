@@ -57,6 +57,19 @@ class ApiClient {
     );
   }
 
+  Future<Map<String, dynamic>> patch(
+    String endpoint, {
+    Map<String, dynamic>? body,
+    bool requiresAuth = true,
+  }) async {
+    return _send(
+      'PATCH',
+      endpoint,
+      body: body,
+      requiresAuth: requiresAuth,
+    );
+  }
+
   Future<Map<String, dynamic>> postMultipart(
     String endpoint, {
     required Map<String, String> fields,
@@ -171,6 +184,15 @@ class ApiClient {
         case 'PUT':
           response = await _client
               .put(
+                uri,
+                headers: headers,
+                body: body == null ? null : jsonEncode(body),
+              )
+              .timeout(timeout);
+          break;
+        case 'PATCH':
+          response = await _client
+              .patch(
                 uri,
                 headers: headers,
                 body: body == null ? null : jsonEncode(body),

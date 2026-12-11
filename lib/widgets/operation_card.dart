@@ -98,8 +98,13 @@ class OperationCard extends StatelessWidget {
                 : ('Open', AppColors.softGreenBg, AppColors.softGreenText);
 
     final matchPercent = (operation['match_percent'] as num?)?.round();
-    final skillGapWarning =
-        operation['skill_gap_warning']?.toString().trim() ?? '';
+    final (matchBg, matchFg) = matchPercent == null
+        ? (AppColors.softBlueBg, AppColors.softBlueFg)
+        : matchPercent >= 75
+            ? (AppColors.softGreenBg, AppColors.softGreenText)
+            : matchPercent >= 45
+                ? (AppColors.softOrangeBg, AppColors.softOrangeText)
+                : (AppColors.softRedBg, AppColors.softRedText);
 
     void openDetail() {
       HapticFeedback.lightImpact();
@@ -154,10 +159,10 @@ class OperationCard extends StatelessWidget {
                         vertical: 5,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.softBlueBg,
+                        color: matchBg,
                         borderRadius: BorderRadius.circular(99),
                         border: Border.all(
-                          color: AppColors.softBlueFg.withValues(alpha: 0.25),
+                          color: matchFg.withValues(alpha: 0.28),
                         ),
                       ),
                       child: Row(
@@ -166,13 +171,13 @@ class OperationCard extends StatelessWidget {
                           Icon(
                             Icons.auto_awesome_rounded,
                             size: 12,
-                            color: AppColors.softBlueFg,
+                            color: matchFg,
                           ),
                           const SizedBox(width: 4),
                           Text(
                             '$matchPercent% Match',
                             style: TextStyle(
-                              color: AppColors.softBlueFg,
+                              color: matchFg,
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
                             ),
@@ -311,45 +316,6 @@ class OperationCard extends StatelessWidget {
                       ),
                     );
                   }).toList(),
-                ),
-              ],
-              if (skillGapWarning.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.softOrangeBg,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: AppColors.softOrangeText.withValues(alpha: 0.25),
-                    ),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(
-                        Icons.info_outline_rounded,
-                        size: 15,
-                        color: AppColors.softOrangeText,
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          skillGapWarning,
-                          style: TextStyle(
-                            color: AppColors.softOrangeText,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            height: 1.3,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
                 ),
               ],
               const SizedBox(height: 14),

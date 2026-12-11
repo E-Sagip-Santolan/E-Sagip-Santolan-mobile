@@ -5,6 +5,7 @@ import 'data/attendance_controller.dart';
 import 'data/auth_controller.dart';
 import 'data/community_controller.dart';
 import 'data/guide_controller.dart';
+import 'data/notifications_controller.dart';
 import 'data/operations_controller.dart';
 import 'data/repositories.dart';
 import 'data/settings_controller.dart';
@@ -35,6 +36,9 @@ void main() {
         ),
         ChangeNotifierProvider(
           create: (_) => GuideController(guideRepository),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => NotificationsController(),
         ),
       ],
       child: const ESagipApp(),

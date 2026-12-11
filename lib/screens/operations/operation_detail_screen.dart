@@ -7,6 +7,7 @@ import '../../data/operations_controller.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/skeleton_loader.dart';
 import '../attendance/check_in_screen.dart';
+import 'operation_team_chat_screen.dart';
 import 'safety_reminder_dialog.dart';
 
 class OperationDetailScreen extends StatefulWidget {
@@ -978,6 +979,79 @@ class _OperationDetailScreenState extends State<OperationDetailScreen> {
                                 ),
                         ),
                       ),
+                    const SizedBox(height: 12),
+                    Material(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(16),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => OperationTeamChatScreen(
+                                operationId: widget.operationId,
+                                operationTitle:
+                                    operation['title']?.toString() ??
+                                        'Operation',
+                              ),
+                            ),
+                          );
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: AppColors.softBlueBorder),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  color: AppColors.softBlueBg,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Icon(
+                                  Icons.forum_outlined,
+                                  size: 19,
+                                  color: AppColors.softBlueFg,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Updates & Team Chat',
+                                      style: TextStyle(
+                                        color: _darkHeading,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'Coordinator updates & scoped team chat',
+                                      style: TextStyle(
+                                        color: AppColors.secondaryText,
+                                        fontSize: 11.5,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Icon(
+                                Icons.chevron_right_rounded,
+                                color: AppColors.secondaryText,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                   ],
                 )
               else if (status == 'ongoing')

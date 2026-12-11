@@ -1267,9 +1267,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 if (!RegExp(r'^[A-Za-zÀ-ÖØ-öø-ÿÑñ ]+$').hasMatch(trimmed)) {
                   return 'Last name must contain letters only.';
                 }
-                if (!RegExp(r'^[A-Za-zÀ-ÖØ-öø-ÿÑñ ]+$').hasMatch(trimmed)) {
-                  return 'Full name must contain letters only.';
-                }
                 return null;
               },
             ),

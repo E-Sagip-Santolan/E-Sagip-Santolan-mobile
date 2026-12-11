@@ -442,10 +442,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                     .hasMatch(trimmed)) {
                                   return 'First name must contain letters only.';
                                 }
-                                if (!RegExp(r'^[A-Za-zÀ-ÖØ-öø-ÿÑñ ]+$')
-                                    .hasMatch(trimmed)) {
-                                  return 'Full name must contain letters only.';
-                                }
                                 return null;
                               },
                             ),
